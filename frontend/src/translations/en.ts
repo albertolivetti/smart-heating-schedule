@@ -112,6 +112,8 @@ export const en = {
   days_off: {
     title: "Days off",
     hint: "Tap a day to use Sunday's program.",
+    vacation: "Vacation from the calendar",
+    vacation_hint: "In green, the vacations from your calendar.",
     previous: "Previous month",
     next: "Next month",
   },

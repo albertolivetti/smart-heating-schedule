@@ -303,6 +303,7 @@ export class MainView extends LitElement {
                   .hass=${this.hass}
                   .localize=${this.localize}
                   .daysOff=${this.state.days_off}
+                  .vacations=${this.state.vacations}
                 ></shs-days-off>
               </div>
               <section class="programs">${this._renderPrograms(room)}</section>
@@ -664,7 +665,8 @@ export class MainView extends LitElement {
     const today = todayMonthDay(this.hass.config.time_zone);
     const seasonIsToday = seasonContains(season, today);
     const date = new Date().toLocaleDateString("sv-SE", { timeZone: this.hass.config.time_zone });
-    const weekday = scheduleDay(now.weekday, this.state.holiday || isDayOff(this.state.days_off, date));
+    const weekday = scheduleDay(now.weekday, 
+      this.state.holiday || this.state.vacations.includes(date) || isDayOff(this.state.days_off, date));
     const dayName = (day: string) => weekdayName(language, WEEKDAYS.indexOf(day as (typeof WEEKDAYS)[number]));
 
     return html`

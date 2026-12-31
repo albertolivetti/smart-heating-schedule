@@ -1002,6 +1002,53 @@ async def test_holiday_follows_the_sunday_program(
     assert engine.as_dict()["holiday"]
 
 
+async def test_vacation_in_the_calendar_follows_the_sunday_program(
+    hass: HomeAssistant, config_entry: MockConfigEntry, calls, heat_state
+) -> None:
+    set_temperature = calls[0]
+    calendar = "calendar.work"
+    events = [
+        {"start": "2026-10-26", "end": "2026-10-28", "summary": "Ferie"},
+        {
+            "start": "2026-10-29T09:00:00+01:00",
+            "end": "2026-10-29T11:00:00+01:00",
+            "summary": "Ferie",
+        },
+        {"start": "2026-10-30", "end": "2026-10-31", "summary": "Dentista"},
+    ]
+
+    async def get_events(call: ServiceCall) -> ServiceResponse:
+        return {calendar: {"events": events}}
+
+    hass.services.async_register(
+        "calendar", "get_events", get_events, supports_response=SupportsResponse.ONLY
+    )
+    hass.config_entries.async_update_entry(
+        config_entry, options={**config_entry.options, "vacation_calendar": calendar}
+    )
+    climate(hass, heat_state)
+    await setup_integration(hass, config_entry)
+    await add_room(hass)
+    engine = engine_of(hass)
+    programs = programs_by_season(
+        {
+            "autumn": [
+                program("Week", ["mon", "tue", "wed", "thu", "fri", "sat"], ("00:00", 18)),
+                program("Sunday", ["sun"], ("00:00", 21)),
+            ]
+        }
+    )
+    await engine.async_update_room(CLIMATE, programs=programs)
+
+    assert set_temperature[-1].data["temperature"] == 21
+    assert engine.as_dict()["vacations"] == ["2026-10-26", "2026-10-27"]
+
+    events.clear()
+    hass.states.async_set(calendar, "off")
+    await hass.async_block_till_done()
+    assert set_temperature[-1].data["temperature"] == 18
+
+
 async def test_day_off_follows_the_sunday_program(
     hass: HomeAssistant, config_entry: MockConfigEntry, calls, heat_state, hass_ws_client
 ) -> None:

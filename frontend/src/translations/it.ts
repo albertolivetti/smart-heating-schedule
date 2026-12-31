@@ -113,6 +113,8 @@ export const it: Strings = {
   days_off: {
     title: "Giorni liberi",
     hint: "Tocca un giorno per usare il programma della domenica.",
+    vacation: "Ferie dal calendario",
+    vacation_hint: "In verde le ferie del tuo calendario.",
     previous: "Mese precedente",
     next: "Mese successivo",
   },

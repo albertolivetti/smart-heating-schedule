@@ -47,8 +47,11 @@ from .const import (
     CONF_AWAY_TEMPERATURE,
     CONF_BOOST_TEMPERATURE,
     CONF_HOLIDAY_SENSOR,
+    CONF_VACATION_CALENDAR,
+    CONF_VACATION_KEYWORD,
     DEFAULT_AWAY_TEMPERATURE,
     DEFAULT_BOOST_TEMPERATURE,
+    DEFAULT_VACATION_KEYWORD,
     DOMAIN,
     EVENT_BLOCK_STARTED,
     MAX_BOOST_HOURS,
@@ -75,6 +78,8 @@ RETRY_DELAY = 300
 # How many days around today are asked whether they are holidays; the
 # resolver looks this far too.
 HOLIDAY_DAYS = 8
+# How far ahead vacations are read, so the panel can show them.
+VACATION_DAYS = 90
 
 
 class Reason(StrEnum):
@@ -115,6 +120,7 @@ class ScheduleEngine:
         self._unsubs: list[CALLBACK_TYPE] = []
         self._away_end: CALLBACK_TYPE | None = None
         self.holidays: frozenset[date] = frozenset()
+        self.vacations: frozenset[date] = frozenset()
         self._climate_unsub: CALLBACK_TYPE | None = None
 
     # ------------------------------------------------------------------
@@ -127,15 +133,21 @@ class ScheduleEngine:
         )
         self._track_climate_entities()
         self._drop_past_return()
-        if sensor := self.holiday_sensor:
-            # Ask again every night, and when the sensor changes or appears.
+        if sources := [item for item in (self.holiday_sensor, self.vacation_calendar) if item]:
+            # Ask again when a source changes or appears, and every night.
+            self._unsubs.append(
+                async_track_state_change_event(self.hass, sources, self._free_days_changed)
+            )
+            # A calendar's state says nothing about events added for later,
+            # so it is also read every quarter of an hour.
             self._unsubs.append(
                 async_track_time_change(
-                    self.hass, self._holidays_changed, hour=0, minute=0, second=30
+                    self.hass,
+                    self._free_days_changed,
+                    hour=None if self.vacation_calendar else 0,
+                    minute=range(0, 60, 15) if self.vacation_calendar else 0,
+                    second=30,
                 )
-            )
-            self._unsubs.append(
-                async_track_state_change_event(self.hass, [sensor], self._holidays_changed)
             )
         for entity_id in self.store.rooms:
             self._update_segment(entity_id, dt_util.now())
@@ -150,6 +162,7 @@ class ScheduleEngine:
 
     async def _async_at_started(self, _hass: HomeAssistant) -> None:
         await self._async_load_holidays()
+        await self._async_load_vacations()
         self._started = True
         self._check_missing_entities()
         await asyncio.gather(
@@ -343,18 +356,66 @@ class ScheduleEngine:
             return
         self.holidays = frozenset(holidays)
 
-    @callback
-    def _holidays_changed(self, _event: Any) -> None:
-        self.hass.async_create_task(self._async_refresh_holidays())
+    # ------------------------------------------------------------------
+    # Vacations
 
-    async def _async_refresh_holidays(self) -> None:
-        before = self.holidays
+    @property
+    def vacation_calendar(self) -> str | None:
+        """Return the calendar that holds the vacations, if one is set."""
+        return self.entry.options.get(CONF_VACATION_CALENDAR)
+
+    async def _async_load_vacations(self) -> None:
+        """Read the days of the all-day vacation events around today."""
+        if not (calendar := self.vacation_calendar):
+            return
+        keyword = self.entry.options.get(CONF_VACATION_KEYWORD, DEFAULT_VACATION_KEYWORD)
+        keyword = keyword.strip().casefold() or DEFAULT_VACATION_KEYWORD
+        today = dt_util.now().date()
+        first = today - timedelta(days=HOLIDAY_DAYS)
+        last = today + timedelta(days=VACATION_DAYS)
+        vacations = set()
+        try:
+            response = await self.hass.services.async_call(
+                "calendar",
+                "get_events",
+                {
+                    "entity_id": calendar,
+                    "start_date_time": dt_util.start_of_local_day(first),
+                    "end_date_time": dt_util.start_of_local_day(last + timedelta(days=1)),
+                },
+                blocking=True,
+                return_response=True,
+            )
+            for event in response[calendar]["events"]:
+                # Events with a time of day, such as a few hours off, do not count.
+                if len(event["start"]) != 10 or keyword not in event["summary"].casefold():
+                    continue
+                day = max(date.fromisoformat(event["start"]), first)
+                # The end of an all-day event is the day after its last one.
+                end = min(date.fromisoformat(event["end"]), last + timedelta(days=1))
+                while day < end:
+                    vacations.add(day)
+                    day += timedelta(days=1)
+        except (HomeAssistantError, vol.Invalid, KeyError, ValueError) as err:
+            # Keep what is already known; the next reading asks again.
+            _LOGGER.warning("Could not read the vacations from %s: %s", calendar, err)
+            return
+        self.vacations = frozenset(vacations)
+
+    @callback
+    def _free_days_changed(self, _event: Any) -> None:
+        self.hass.async_create_task(self._async_refresh_free_days())
+
+    async def _async_refresh_free_days(self) -> None:
+        before = self.holidays, self.vacations
         await self._async_load_holidays()
-        if self.holidays == before:
+        await self._async_load_vacations()
+        if (self.holidays, self.vacations) == before:
             return
         await asyncio.gather(
             *(self.async_evaluate(entity_id, Reason.EDIT) for entity_id in list(self.store.rooms))
         )
+        self._notify()
 
     def _target(self, entity_id: str, segment: Segment) -> tuple[str, Target]:
         """Return the target key and what to send for a segment."""
@@ -505,7 +566,7 @@ class ScheduleEngine:
 
     def plan(self, room: RoomSchedule, day: date) -> DayPlan:
         """Return what a room does on a date."""
-        free = day in self.holidays or self._is_day_off(day)
+        free = day in self.holidays or day in self.vacations or self._is_day_off(day)
         return day_plan(room, self.store.seasons, day, free)
 
     def _update_segment(self, entity_id: str, now: datetime) -> Segment | None:
@@ -923,6 +984,7 @@ class ScheduleEngine:
             "away_until": self.store.away_until,
             "holiday": dt_util.now().date() in self.holidays,
             "days_off": self.store.days_off,
+            "vacations": sorted(day.isoformat() for day in self.vacations),
             "away_temperature": self.away_temperature,
             "boost_temperature": self.boost_temperature,
             "season": today.id if today else None,

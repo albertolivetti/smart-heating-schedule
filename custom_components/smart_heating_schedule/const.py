@@ -28,6 +28,11 @@ AWAY_PRESET: Final = "away"
 # A workday binary sensor: its holidays follow Sunday's program.
 CONF_HOLIDAY_SENSOR: Final = "holiday_sensor"
 
+# A calendar: its all-day events with the keyword in the title are days off.
+CONF_VACATION_CALENDAR: Final = "vacation_calendar"
+CONF_VACATION_KEYWORD: Final = "vacation_keyword"
+DEFAULT_VACATION_KEYWORD: Final = "ferie"
+
 # Heating on for a few hours, from the slider or the panel.
 CONF_BOOST_TEMPERATURE: Final = "boost_temperature"
 DEFAULT_BOOST_TEMPERATURE: Final = {"°C": 22.0, "°F": 72.0}

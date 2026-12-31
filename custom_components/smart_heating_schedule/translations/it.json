@@ -18,13 +18,17 @@
           "away_temperature": "Temperatura fuori casa",
           "admin_only": "Mostra il pannello solo agli amministratori",
           "boost_temperature": "Temperatura accensione a tempo",
-          "holiday_sensor": "Sensore dei giorni festivi"
+          "holiday_sensor": "Sensore dei giorni festivi",
+          "vacation_calendar": "Calendario delle ferie",
+          "vacation_keyword": "Parola che indica le ferie"
         },
         "data_description": {
           "away_temperature": "Usata quando Fuori casa è attivo, per i termostati senza il preset Fuori casa. I termostati con quel preset usano il preset.",
           "admin_only": "Gli utenti non amministratori possono vedere i programmi ma non modificarli.",
           "boost_temperature": "Usata dallo slider Durata accensione e dai pulsanti delle ore nel pannello.",
-          "holiday_sensor": "Un sensore Giorno lavorativo (Workday). Nei festivi dal lunedì al venerdì i termostati seguono il programma della domenica."
+          "holiday_sensor": "Un sensore Giorno lavorativo (Workday). Nei festivi dal lunedì al venerdì i termostati seguono il programma della domenica.",
+          "vacation_calendar": "I suoi eventi di un giorno intero con quella parola nel titolo sono giorni liberi: seguono il programma della domenica.",
+          "vacation_keyword": "Cercata nel titolo dell'evento, senza badare alle maiuscole."
         }
       }
     }

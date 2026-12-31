@@ -30,6 +30,8 @@ Nei **giorni liberi** scelti toccandoli sul calendario del pannello si usa il pr
 
 Nei **festivi** dal lunedì al venerdì si usa il programma della domenica, se nelle opzioni indichi un sensore *Giorno lavorativo* (Workday).
 
+Le **ferie** si leggono da un calendario scelto nelle opzioni: gli eventi di un giorno intero con la parola *ferie* nel titolo (modificabile) seguono il programma della domenica e nel pannello sono in verde.
+
 ## Come comanda il termostato
 
 | Situazione | Comando |
@@ -152,6 +154,7 @@ In **Impostazioni → Dispositivi e servizi → Cronotermostato stagionale → C
 - **Temperatura fuori casa**, per i termostati senza preset `away`;
 - **Temperatura accensione a tempo**;
 - **Sensore dei giorni festivi**;
+- **Calendario delle ferie** e **parola che indica le ferie**;
 - **Mostra il pannello solo agli amministratori**.
 
 ## Dati

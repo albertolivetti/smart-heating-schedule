@@ -69,6 +69,8 @@ export interface PanelState {
   away_until: string | null;
   /** Today is a holiday and follows Sunday's program. */
   holiday: boolean;
+  /** Days of the vacations read from the calendar, "YYYY-MM-DD". */
+  vacations: string[];
   days_off: DaysOff[];
   /** Used when heating is switched on for a few hours. */
   boost_temperature: number;

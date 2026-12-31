@@ -18,6 +18,7 @@ from homeassistant.helpers.selector import (
     NumberSelector,
     NumberSelectorConfig,
     NumberSelectorMode,
+    TextSelector,
 )
 import voluptuous as vol
 
@@ -26,8 +27,11 @@ from .const import (
     CONF_AWAY_TEMPERATURE,
     CONF_BOOST_TEMPERATURE,
     CONF_HOLIDAY_SENSOR,
+    CONF_VACATION_CALENDAR,
+    CONF_VACATION_KEYWORD,
     DEFAULT_AWAY_TEMPERATURE,
     DEFAULT_BOOST_TEMPERATURE,
+    DEFAULT_VACATION_KEYWORD,
     DOMAIN,
     TITLE,
 )
@@ -43,6 +47,10 @@ OPTIONS_SCHEMA = vol.Schema(
         vol.Optional(CONF_HOLIDAY_SENSOR): EntitySelector(
             EntitySelectorConfig(domain="binary_sensor", integration="workday")
         ),
+        vol.Optional(CONF_VACATION_CALENDAR): EntitySelector(
+            EntitySelectorConfig(domain="calendar")
+        ),
+        vol.Optional(CONF_VACATION_KEYWORD, default=DEFAULT_VACATION_KEYWORD): TextSelector(),
         vol.Required(CONF_ADMIN_ONLY): BooleanSelector(),
     }
 )

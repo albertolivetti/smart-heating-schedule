@@ -18,13 +18,17 @@
           "away_temperature": "Away temperature",
           "admin_only": "Only show the panel to administrators",
           "boost_temperature": "Temperature when switched on for some hours",
-          "holiday_sensor": "Holiday sensor"
+          "holiday_sensor": "Holiday sensor",
+          "vacation_calendar": "Vacation calendar",
+          "vacation_keyword": "Word that marks a vacation"
         },
         "data_description": {
           "away_temperature": "Used while Away is on, for thermostats that have no away preset. Thermostats with an away preset use that instead.",
           "admin_only": "Non-admin users can view schedules but never change them.",
           "boost_temperature": "Used by the Heating duration slider and the hour buttons in the panel.",
-          "holiday_sensor": "A Workday sensor. On a holiday from Monday to Friday the thermostats follow Sunday's program."
+          "holiday_sensor": "A Workday sensor. On a holiday from Monday to Friday the thermostats follow Sunday's program.",
+          "vacation_calendar": "Its all-day events with that word in the title are days off: they follow Sunday's program.",
+          "vacation_keyword": "Searched in the event title, ignoring capitals."
         }
       }
     }
