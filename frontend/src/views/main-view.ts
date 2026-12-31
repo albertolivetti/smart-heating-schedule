@@ -888,7 +888,7 @@ export class MainView extends LitElement {
         flex-direction: column;
         gap: 16px;
         margin: 0 auto;
-        max-width: 1180px;
+        max-width: 1360px;
         padding: 16px 16px 32px;
       }
       ha-card {
@@ -1137,6 +1137,8 @@ export class MainView extends LitElement {
       }
       .side {
         display: flex;
+        /* Narrow beside the programs, which take the rest; full width once wrapped. */
+        flex: 1 1 300px;
         flex-direction: column;
         gap: 16px;
         min-width: 0;

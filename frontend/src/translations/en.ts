@@ -112,8 +112,6 @@ export const en = {
   days_off: {
     title: "Days off",
     hint: "Tap a day to use Sunday's program.",
-    today: "I am home today",
-    undo_today: "Undo: I work today",
     previous: "Previous month",
     next: "Next month",
   },

@@ -113,8 +113,6 @@ export const it: Strings = {
   days_off: {
     title: "Giorni liberi",
     hint: "Tocca un giorno per usare il programma della domenica.",
-    today: "Oggi sono a casa",
-    undo_today: "Annulla: oggi lavoro",
     previous: "Mese precedente",
     next: "Mese successivo",
   },

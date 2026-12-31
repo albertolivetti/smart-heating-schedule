@@ -99,13 +99,9 @@ export class DaysOffCard extends LitElement {
 
   protected render() {
     const today = this._today;
-    const todayOff = isDayOff(this.daysOff, today);
     return html`<ha-card>
       <h2><ha-svg-icon .path=${mdiCalendarRemove}></ha-svg-icon>${this.localize("days_off.title")}</h2>
       <span class="secondary small">${this.localize("days_off.hint")}</span>
-      <button @click=${() => this._toggle(today)}>
-        ${this.localize(todayOff ? "days_off.undo_today" : "days_off.today")}
-      </button>
       ${this._renderCalendar(today)}
     </ha-card>`;
   }
