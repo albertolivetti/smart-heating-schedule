@@ -7,6 +7,7 @@ from copy import deepcopy
 from datetime import date, datetime, timedelta
 from enum import StrEnum
 import logging
+import math
 from typing import Any
 
 from homeassistant.components.climate import ATTR_PRESET_MODE
@@ -32,13 +33,23 @@ from homeassistant.helpers.start import async_at_started
 from homeassistant.util import dt as dt_util
 import voluptuous as vol
 
-from .climate_control import PresetTarget, Target, async_apply_target, follows_target
+from .climate_control import (
+    PresetTarget,
+    Target,
+    async_apply_target,
+    async_restore,
+    follows_target,
+    snapshot,
+)
 from .const import (
     AWAY_PRESET,
     CONF_AWAY_TEMPERATURE,
+    CONF_BOOST_TEMPERATURE,
     DEFAULT_AWAY_TEMPERATURE,
+    DEFAULT_BOOST_TEMPERATURE,
     DOMAIN,
     EVENT_BLOCK_STARTED,
+    MAX_BOOST_HOURS,
     SIGNAL_ROOM_ADDED,
     SIGNAL_ROOM_REMOVED,
     SIGNAL_UPDATED,
@@ -186,6 +197,15 @@ class ScheduleEngine:
         )
         self._notify()
 
+    @property
+    def boost_temperature(self) -> float:
+        """Return the temperature of heating switched on for a few hours."""
+        value = self.entry.options.get(CONF_BOOST_TEMPERATURE)
+        if value is None:
+            default = DEFAULT_BOOST_TEMPERATURE["°C"]
+            return DEFAULT_BOOST_TEMPERATURE.get(self.store.unit, default)
+        return float(value)
+
     def _target(self, entity_id: str, segment: Segment) -> tuple[str, Target]:
         """Return the target key and what to send for a segment."""
         if forced := self._forced(entity_id):
@@ -217,8 +237,6 @@ class ScheduleEngine:
         until the current block ends.
         """
         room = self._require_room(entity_id)
-        if not room.enabled:
-            raise _service_error("force_disabled", entity_id)
         if until is None:
             segment = self.segments.get(entity_id)
             if segment is None or segment.end is None:
@@ -227,10 +245,40 @@ class ScheduleEngine:
         until = dt_util.as_utc(until)
         if until <= dt_util.utcnow():
             raise _service_error("force_past", entity_id)
-        self.store.forced[entity_id] = {"temperature": temperature, "until": until.isoformat()}
+        # Without a schedule, remember what to go back to; forcing again
+        # keeps what was there before the first time.
+        previous = self.store.forced.get(entity_id, {}).get("restore")
+        previous = previous or self.store.restoring.pop(entity_id, None)
+        state = self.hass.states.get(entity_id)
+        if not room.enabled and previous is None:
+            if state is None or state.state in (STATE_UNAVAILABLE, STATE_UNKNOWN):
+                raise _service_error("force_unavailable", entity_id)
+            previous = snapshot(state)
+        hours = math.ceil((until - dt_util.utcnow()).total_seconds() / 3600)
+        self.store.forced[entity_id] = {
+            "temperature": temperature,
+            "until": until.isoformat(),
+            # What the duration slider shows.
+            "hours": min(hours, MAX_BOOST_HOURS),
+        }
+        if previous:
+            self.store.forced[entity_id]["restore"] = previous
         self.store.async_schedule_runtime_save()
         self._arm_expiry(entity_id)
         await self.async_evaluate(entity_id, Reason.FORCE)
+
+    async def async_boost(self, entity_id: str, hours: int) -> None:
+        """Heat at the boost temperature for some hours; 0 ends it."""
+        if hours:
+            until = dt_util.utcnow() + timedelta(hours=hours)
+            await self.async_force(entity_id, self.boost_temperature, until)
+        elif self._forced(entity_id):
+            await self.async_resume(entity_id)
+
+    def boost_hours(self, entity_id: str) -> int:
+        """Return the hours asked for while a forced temperature lasts, else 0."""
+        forced = self._forced(entity_id)
+        return forced.get("hours", 0) if forced else 0
 
     def _arm_expiry(self, entity_id: str) -> None:
         if unsub := self._expiries.pop(entity_id, None):
@@ -249,8 +297,12 @@ class ScheduleEngine:
         """Forget the forced temperature of a room; nothing is sent."""
         if unsub := self._expiries.pop(entity_id, None):
             unsub()
-        if self.store.forced.pop(entity_id, None) is not None:
-            self.store.async_schedule_runtime_save()
+        if (forced := self.store.forced.pop(entity_id, None)) is None:
+            return
+        room = self.store.rooms.get(entity_id)
+        if room is not None and not room.enabled and "restore" in forced:
+            self.store.restoring[entity_id] = forced["restore"]
+        self.store.async_schedule_runtime_save()
 
     # ------------------------------------------------------------------
     # Evaluating and applying
@@ -264,10 +316,16 @@ class ScheduleEngine:
                 return
             previous = self.segments.get(entity_id)
             segment = self._update_segment(entity_id, dt_util.now())
-            if segment is not None and self._started:
-                await self._async_apply(room, segment, reason)
+            if self._started:
+                if segment is not None:
+                    self.store.restoring.pop(entity_id, None)
+                if segment is not None or self._forced(entity_id):
+                    await self._async_apply(room, segment, reason)
+                elif entity_id in self.store.restoring:
+                    await self._async_restore(entity_id)
                 if (
-                    reason is Reason.TRANSITION
+                    segment is not None
+                    and reason is Reason.TRANSITION
                     and previous is not None
                     and previous.key != segment.key
                 ):
@@ -325,11 +383,22 @@ class ScheduleEngine:
 
         return _transition
 
-    async def _async_apply(self, room: RoomSchedule, segment: Segment, reason: Reason) -> None:
+    async def _async_apply(
+        self, room: RoomSchedule, segment: Segment | None, reason: Reason
+    ) -> None:
+        """Send the target; without a segment only a forced temperature applies."""
         entity_id = room.entity_id
-        key, wanted = self._target(entity_id, segment)
+        if segment is None:
+            forced = self._forced(entity_id)
+            key, wanted = (
+                f"forced|{forced['temperature']}|{forced['until']}",
+                forced["temperature"],
+            )
+        else:
+            key, wanted = self._target(entity_id, segment)
+        scheduled = segment.temperature if segment else None
         mode = "forced" if self._forced(entity_id) else "away" if self.away else "schedule"
-        target = {"key": key, "mode": mode, "temperature": segment.temperature}
+        target = {"key": key, "mode": mode, "temperature": scheduled}
         last = self.store.last_applied.get(entity_id)
         if reason is not Reason.FORCE and last:
             if last["key"] == target["key"]:
@@ -337,7 +406,7 @@ class ScheduleEngine:
             if (
                 reason is Reason.EDIT
                 and last.get("mode") == target["mode"]
-                and last["temperature"] == target["temperature"]
+                and last["temperature"] == scheduled
             ):
                 # The current block was moved but still wants the same
                 # temperature: keep any manual change on the thermostat.
@@ -373,6 +442,29 @@ class ScheduleEngine:
         self.pending.discard(entity_id)
         self.errors.pop(entity_id, None)
         self._remember(entity_id, target)
+
+    async def _async_restore(self, entity_id: str) -> None:
+        """Put back a thermostat without a schedule after a forced temperature."""
+        if retry := self._retries.pop(entity_id, None):
+            retry()
+        state = self.hass.states.get(entity_id)
+        if state is None or state.state in (STATE_UNAVAILABLE, STATE_UNKNOWN):
+            self.pending.add(entity_id)
+            return
+        try:
+            await async_restore(self.hass, state, self.store.restoring[entity_id], Context())
+        except (HomeAssistantError, vol.Invalid, ValueError) as err:
+            _LOGGER.warning("Could not restore %s: %s", entity_id, err)
+            self.errors[entity_id] = str(err)
+            self.pending.add(entity_id)
+            self._retries[entity_id] = async_call_later(
+                self.hass, RETRY_DELAY, self._retry_job(entity_id)
+            )
+            return
+        del self.store.restoring[entity_id]
+        self.store.async_schedule_runtime_save()
+        self.pending.discard(entity_id)
+        self.errors.pop(entity_id, None)
 
     def _retry_job(self, entity_id: str) -> Any:
         @callback
@@ -482,8 +574,10 @@ class ScheduleEngine:
     async def async_remove_room(self, entity_id: str) -> None:
         """Stop scheduling a climate entity and forget its schedule."""
         self._require_room(entity_id)
+        if entity_id in self.store.forced:
+            await self.async_resume(entity_id)
         del self.store.rooms[entity_id]
-        self._end_forcing(entity_id)
+        self.store.restoring.pop(entity_id, None)
         for timers in (self._timers, self._retries):
             if unsub := timers.pop(entity_id, None):
                 unsub()
@@ -519,8 +613,10 @@ class ScheduleEngine:
         was_enabled = room.enabled
         if enabled is not None:
             room.enabled = enabled
-            if not enabled:
-                self._end_forcing(entity_id)
+            if not enabled and (forced := self.store.forced.get(entity_id)):
+                # The forced temperature runs out its time, then heating stops.
+                forced.setdefault("restore", {"hvac_mode": "off"})
+                self.store.async_schedule_runtime_save()
         if programs is not None:
             room.programs = {**room.programs, **programs}
         self.store.async_schedule_save()
@@ -615,6 +711,8 @@ class ScheduleEngine:
             self.store.last_applied[new] = last
         if forced := self.store.forced.pop(old, None):
             self.store.forced[new] = forced
+        if restore := self.store.restoring.pop(old, None):
+            self.store.restoring[new] = restore
         self.store.async_schedule_save()
         self.store.async_schedule_runtime_save()
         # Entities and listeners are keyed on the entity id: start over.
@@ -646,7 +744,7 @@ class ScheduleEngine:
         segment = self.segments.get(entity_id)
         room = self.store.rooms.get(entity_id)
         plan = self.plan(room, dt_util.now().date()) if room else None
-        forced = self._forced(entity_id) if segment else None
+        forced = self._forced(entity_id)
         return {
             "forced": forced is not None,
             "forced_temperature": forced["temperature"] if forced else None,
@@ -672,6 +770,7 @@ class ScheduleEngine:
             "unit": self.store.unit,
             "away": self.away,
             "away_temperature": self.away_temperature,
+            "boost_temperature": self.boost_temperature,
             "season": today.id if today else None,
             "seasons": [season.as_dict() for season in self.store.seasons],
             "rooms": [

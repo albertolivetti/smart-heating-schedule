@@ -15,7 +15,7 @@ export const roomStatusText = (
   options: { unit: string; step: number; h12: boolean; language: string; timeZone?: string },
 ): StatusText => {
   const { status } = room;
-  if (!room.enabled) return { text: localize("status.disabled"), error: false };
+  if (!room.enabled && !status.forced) return { text: localize("status.disabled"), error: false };
   if (status.last_error) return { text: localize("status.error", { error: status.last_error }), error: true };
   if (status.pending) return { text: localize("status.pending"), error: false };
   const target = status.forced ? status.forced_temperature : status.temperature;

@@ -824,3 +824,113 @@ async def test_forced_rejects_past_end(
 
     with pytest.raises(ServiceValidationError):
         await force(hass, temperature=23, until=datetime(2026, 1, 1, tzinfo=TZ))
+
+
+async def test_boost_slider_and_end_sensor(
+    hass: HomeAssistant,
+    config_entry: MockConfigEntry,
+    calls,
+    heat_state,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    set_temperature = calls[0]
+    slider = "number.living_room_heating_duration"
+    end_sensor = "sensor.living_room_heating_ends"
+    climate(hass, heat_state)
+    await setup_integration(hass, config_entry)
+    await add_room(hass)
+    assert hass.states.get(slider).state == "0"
+
+    async def slide(value: int) -> None:
+        await hass.services.async_call(
+            "number", "set_value", {"entity_id": slider, "value": value}, blocking=True
+        )
+        await hass.async_block_till_done()
+
+    set_temperature.clear()
+    await slide(2)
+    assert set_temperature[-1].data["temperature"] == 22
+    assert hass.states.get(slider).state == "2"
+    ends = datetime.fromisoformat(hass.states.get(end_sensor).state)
+    assert ends == datetime(2026, 10, 26, 14, 0, tzinfo=TZ)
+
+    await move_to(hass, freezer, ends + timedelta(seconds=1))
+    assert hass.states.get(slider).state == "0"
+    assert hass.states.get(end_sensor).state == "unknown"
+
+    # Sliding to 0 with nothing forced keeps a manual change.
+    set_temperature.clear()
+    await slide(0)
+    assert not set_temperature
+
+
+async def test_boost_from_panel(
+    hass: HomeAssistant, config_entry: MockConfigEntry, calls, heat_state, hass_ws_client
+) -> None:
+    climate(hass, heat_state)
+    await setup_integration(hass, config_entry)
+    await add_room(hass)
+    client = await hass_ws_client(hass)
+
+    await client.send_json_auto_id(
+        {"type": f"{DOMAIN}/room/boost", "entity_id": CLIMATE, "hours": 3}
+    )
+
+    assert (await client.receive_json())["success"]
+    assert engine_of(hass).boost_hours(CLIMATE) == 3
+
+
+async def test_boost_without_schedule_restores_the_thermostat(
+    hass: HomeAssistant,
+    config_entry: MockConfigEntry,
+    calls,
+    heat_state,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    set_temperature, set_hvac_mode, _ = calls
+    climate(hass, heat_state)
+    await setup_integration(hass, config_entry)
+    await add_room(hass)
+    engine = engine_of(hass)
+    await engine.async_update_room(CLIMATE, enabled=False)
+    climate(hass, {**heat_state, "temperature": 19}, HVACMode.OFF)
+    await hass.async_block_till_done()
+    set_temperature.clear()
+
+    await engine.async_boost(CLIMATE, 1)
+    assert set_temperature[-1].data["temperature"] == 22
+    assert engine.room_status(CLIMATE)["forced"]
+    climate(hass, {**heat_state, "temperature": 22})
+    await hass.async_block_till_done()
+    # Forcing again keeps what was there before the first time.
+    await engine.async_boost(CLIMATE, 2)
+    set_temperature.clear()
+    set_hvac_mode.clear()
+
+    await move_to(hass, freezer, datetime(2026, 10, 26, 14, 0, 1, tzinfo=TZ))
+
+    assert set_hvac_mode[0].data["hvac_mode"] == HVACMode.OFF
+    assert set_temperature[-1].data["temperature"] == 19
+    assert engine.store.restoring == {}
+
+
+async def test_disabling_the_schedule_keeps_the_boost_and_then_stops(
+    hass: HomeAssistant,
+    config_entry: MockConfigEntry,
+    calls,
+    heat_state,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    set_hvac_mode = calls[1]
+    climate(hass, heat_state)
+    await setup_integration(hass, config_entry)
+    await add_room(hass)
+    engine = engine_of(hass)
+    await engine.async_boost(CLIMATE, 1)
+    await engine.async_update_room(CLIMATE, enabled=False)
+    assert engine.room_status(CLIMATE)["forced"]
+    set_hvac_mode.clear()
+
+    await move_to(hass, freezer, datetime(2026, 10, 26, 13, 0, 1, tzinfo=TZ))
+
+    assert set_hvac_mode[-1].data["hvac_mode"] == HVACMode.OFF

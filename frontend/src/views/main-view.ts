@@ -5,7 +5,7 @@ import { keyed } from "lit/directives/keyed.js";
 import { repeat } from "lit/directives/repeat.js";
 
 import { BANDS, OFF_COLOR } from "../colors";
-import { addRoom, removeRoom, resetSeasons, saveRoom, saveSeasons, setAway } from "../api";
+import { addRoom, boostRoom, removeRoom, resetSeasons, saveRoom, saveSeasons, setAway } from "../api";
 import "../components/dialog";
 import "../components/program-card";
 import "../components/resume-row";
@@ -502,7 +502,7 @@ export class MainView extends LitElement {
             temperature: formatTemperature(this.state.away_temperature, unit, limits.step, false, language),
           });
 
-    const forced = room.enabled && status.forced;
+    const forced = status.forced;
     const overridden = room.enabled && status.overridden && !this.state.away && !forced;
     return html`<ha-card class="now ${overridden ? "overridden" : ""}">
       <div class="section-header">
@@ -538,7 +538,7 @@ export class MainView extends LitElement {
                         ? this.localize("now.manual_off")
                         : this.localize("now.manual", { scheduled: temperature })}</span
                     >`
-                : html`<span class="value">${room.enabled ? temperature : "—"}</span>
+                : html`<span class="value">${room.enabled || forced ? temperature : "—"}</span>
                     <span class="${statusText.error ? "error" : "secondary"} small">${statusText.text}</span>`}
             </div>
             <dl>
@@ -567,8 +567,28 @@ export class MainView extends LitElement {
                 </dd>
               </div>
             </dl>`}
-      ${overridden ? nothing : html`<span class="secondary small">${this.localize("now.manual_hint")}</span>`}
+      <div class="boost">
+        <span class="small"
+          >${this.localize("room.boost", {
+            temperature: formatTemperature(this.state.boost_temperature, unit, limits.step, false, language),
+          })}</span
+        >
+        <div>
+          ${[1, 2, 3, 4].map(
+            (hours) => html`<button @click=${() => this._boost(room.entity_id, hours)}>${hours} h</button>`,
+          )}
+        </div>
+      </div>
+      ${overridden || forced ? nothing : html`<span class="secondary small">${this.localize("now.manual_hint")}</span>`}
     </ha-card>`;
+  }
+
+  private async _boost(entityId: string, hours: number) {
+    try {
+      await boostRoom(this.hass, entityId, hours);
+    } catch (err: any) {
+      showToast(this, this.localize("error.boost", { error: err?.message ?? String(err) }));
+    }
   }
 
   /** What the thermostat was set to by hand: its target temperature, or off. */
@@ -1040,6 +1060,30 @@ export class MainView extends LitElement {
         font-size: 34px;
         font-weight: 700;
         letter-spacing: -0.02em;
+      }
+      .boost {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+      .boost div {
+        display: grid;
+        gap: 8px;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+      }
+      .boost button {
+        background: none;
+        border: 1px solid var(--divider-color);
+        border-radius: 18px;
+        color: var(--primary-text-color);
+        cursor: pointer;
+        font: inherit;
+        min-height: 36px;
+      }
+      .boost button:hover,
+      .boost button:focus-visible {
+        border-color: var(--primary-color);
+        color: var(--primary-color);
       }
       .now.overridden {
         box-shadow: inset 0 0 0 2px var(--warning-color, #ff9800);

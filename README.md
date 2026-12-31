@@ -20,7 +20,9 @@ Il pannello nella barra laterale permette di:
 - tenere la caldaia **spenta fuori stagione** e nei giorni senza programma. Di default l'estate non ha programmi.
 - attivare **Fuori casa**: il termostato passa al suo preset *Fuori casa* (`away`). Se non ha quel preset, usa una temperatura fissa configurabile, 15 °C di default. Fuori casa è sincronizzato col termostato: se scegli *Fuori casa* dalla card di Home Assistant si attiva anche qui, e se lo lasci (per esempio con *Comfort*) si disattiva. La tua scelta resta valida fino alla fascia successiva.
 
-Una **forzatura** (azione `force_temperature`) vale più del programma e di Fuori casa fino alla scadenza, anche dopo un riavvio. La annullano **Annulla** nel pannello, l'azione *Riprendi programma*, l'attivazione di Fuori casa e la disattivazione della programmazione.
+Una **forzatura** (azione `force_temperature`) vale più del programma e di Fuori casa fino alla scadenza, anche dopo un riavvio. La annullano **Annulla** nel pannello, l'azione *Riprendi programma*, e l'attivazione di Fuori casa. Funziona anche con la programmazione disattivata: alla fine il termostato torna com'era.
+
+Per **accendere per qualche ora** ci sono i pulsanti **1 h – 4 h** nel pannello e lo slider *Durata accensione* (a 0 torna al programma). La temperatura è quella delle opzioni, 22 °C di partenza.
 
 ## Come comanda il termostato
 
@@ -66,6 +68,8 @@ I temi possono cambiarli con le variabili CSS `--shs-color-cold`, `--shs-color-c
 | --- | --- |
 | `switch.cronotermostato_away` | Fuori casa |
 | `sensor.cronotermostato_active_season` | Stagione di oggi (sconosciuta fuori stagione) |
+| `number.<termostato>_heating_duration` | Durata accensione, da 0 a 4 ore |
+| `sensor.<termostato>_heating_ends` | Fine della temperatura forzata |
 | `switch.<termostato>_schedule` | Attiva o disattiva la programmazione |
 | `sensor.<termostato>_scheduled_temperature` | Temperatura richiesta ora. Attributi: `season`, `program`, `away`, `block_name`, `block_start`, `block_end`, `next_temperature`, `next_block_name`, `heating_off`, `forced_until`, `overridden`, `pending`, `last_error` |
 
@@ -140,6 +144,7 @@ L'evento parte solo ai cambi di fascia, non quando modifichi il programma o riav
 In **Impostazioni → Dispositivi e servizi → Cronotermostato stagionale → Configura**:
 
 - **Temperatura fuori casa**, per i termostati senza preset `away`;
+- **Temperatura accensione a tempo**;
 - **Mostra il pannello solo agli amministratori**.
 
 ## Dati

@@ -16,11 +16,13 @@
         "title": "Opzioni del cronotermostato",
         "data": {
           "away_temperature": "Temperatura fuori casa",
-          "admin_only": "Mostra il pannello solo agli amministratori"
+          "admin_only": "Mostra il pannello solo agli amministratori",
+          "boost_temperature": "Temperatura accensione a tempo"
         },
         "data_description": {
           "away_temperature": "Usata quando Fuori casa è attivo, per i termostati senza il preset Fuori casa. I termostati con quel preset usano il preset.",
-          "admin_only": "Gli utenti non amministratori possono vedere i programmi ma non modificarli."
+          "admin_only": "Gli utenti non amministratori possono vedere i programmi ma non modificarli.",
+          "boost_temperature": "Usata dallo slider Durata accensione e dai pulsanti delle ore nel pannello."
         }
       }
     }
@@ -32,6 +34,9 @@
       },
       "scheduled_temperature": {
         "name": "Temperatura programmata"
+      },
+      "forced_end": {
+        "name": "Fine accensione"
       }
     },
     "switch": {
@@ -40,6 +45,11 @@
       },
       "away": {
         "name": "Fuori casa"
+      }
+    },
+    "number": {
+      "boost_duration": {
+        "name": "Durata accensione"
       }
     }
   },
@@ -53,14 +63,14 @@
     "invalid_schedule": {
       "message": "Programmazione non valida: {error}"
     },
-    "force_disabled": {
-      "message": "La programmazione di {entity_id} è disattivata."
-    },
     "force_no_end": {
       "message": "Non c'è una fascia successiva per {entity_id}: indica una durata o un orario di fine."
     },
     "force_past": {
       "message": "L'orario di fine per {entity_id} è già passato."
+    },
+    "force_unavailable": {
+      "message": "{entity_id} non è raggiungibile."
     }
   },
   "issues": {

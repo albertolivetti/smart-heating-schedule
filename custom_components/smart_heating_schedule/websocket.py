@@ -12,7 +12,7 @@ from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 import voluptuous as vol
 
-from .const import DOMAIN, SIGNAL_UPDATED
+from .const import DOMAIN, MAX_BOOST_HOURS, SIGNAL_UPDATED
 from .engine import ScheduleEngine
 from .models import programs_by_season, seasons_from_list
 
@@ -29,6 +29,7 @@ def async_setup_websocket(hass: HomeAssistant) -> None:
         ws_save_room,
         ws_copy_room,
         ws_resume_room,
+        ws_boost_room,
         ws_save_seasons,
         ws_reset_seasons,
         ws_set_away,
@@ -175,6 +176,25 @@ async def ws_resume_room(
 
     async def action(engine: ScheduleEngine) -> None:
         await engine.async_resume(msg["entity_id"])
+
+    await _run(hass, connection, msg, action)
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): f"{DOMAIN}/room/boost",
+        vol.Required("entity_id"): ENTITY_ID,
+        vol.Required("hours"): vol.All(int, vol.Range(min=1, max=MAX_BOOST_HOURS)),
+    }
+)
+@websocket_api.async_response
+async def ws_boost_room(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Heat for a few hours."""
+
+    async def action(engine: ScheduleEngine) -> None:
+        await engine.async_boost(msg["entity_id"], msg["hours"])
 
     await _run(hass, connection, msg, action)
 

@@ -222,3 +222,37 @@ async def async_apply_target(
             CLIMATE_DOMAIN, service, data, blocking=True, context=context
         )
     return bool(calls)
+
+
+def snapshot(state: State) -> dict[str, object]:
+    """Return what is needed to put a climate entity back as it is now."""
+    return {
+        "hvac_mode": state.state,
+        "preset_mode": state.attributes.get(ATTR_PRESET_MODE),
+        "temperature": state.attributes.get(ATTR_TEMPERATURE),
+    }
+
+
+async def async_restore(
+    hass: HomeAssistant, state: State, saved: dict[str, object], context: Context | None = None
+) -> None:
+    """Put a climate entity back the way a snapshot found it."""
+    entity = {ATTR_ENTITY_ID: state.entity_id}
+    mode = saved["hvac_mode"]
+    mode_call = (SERVICE_SET_HVAC_MODE, {**entity, ATTR_HVAC_MODE: mode})
+    calls: list[tuple[str, dict[str, object]]] = []
+    # Switching off comes first, so restoring the setpoint never starts heating.
+    if mode == HVACMode.OFF:
+        calls.append(mode_call)
+    preset = saved.get("preset_mode")
+    if preset and ClimateEntityFeature.PRESET_MODE in _features(state):
+        calls.append((SERVICE_SET_PRESET_MODE, {**entity, ATTR_PRESET_MODE: preset}))
+    temperature = saved.get("temperature")
+    if preset in (None, PRESET_NONE) and temperature is not None:
+        calls.append((SERVICE_SET_TEMPERATURE, {**entity, ATTR_TEMPERATURE: temperature}))
+    if mode != HVACMode.OFF:
+        calls.append(mode_call)
+    for service, data in calls:
+        await hass.services.async_call(
+            CLIMATE_DOMAIN, service, data, blocking=True, context=context
+        )

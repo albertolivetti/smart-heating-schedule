@@ -6,6 +6,14 @@
       },
       "scheduled_temperature": {
         "default": "mdi:thermometer-auto"
+      },
+      "forced_end": {
+        "default": "mdi:timer-outline"
+      }
+    },
+    "number": {
+      "boost_duration": {
+        "default": "mdi:radiator"
       }
     },
     "switch": {

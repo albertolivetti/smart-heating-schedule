@@ -18,6 +18,7 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry, async_
 from custom_components.smart_heating_schedule.const import (
     CONF_ADMIN_ONLY,
     CONF_AWAY_TEMPERATURE,
+    CONF_BOOST_TEMPERATURE,
     DOMAIN,
 )
 from custom_components.smart_heating_schedule.diagnostics import (
@@ -223,7 +224,11 @@ async def test_config_and_options_flow(hass: HomeAssistant) -> None:
     result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
     assert result["type"] is FlowResultType.CREATE_ENTRY
     entry = result["result"]
-    assert entry.options == {CONF_AWAY_TEMPERATURE: 15.0, CONF_ADMIN_ONLY: False}
+    assert entry.options == {
+        CONF_AWAY_TEMPERATURE: 15.0,
+        CONF_BOOST_TEMPERATURE: 22.0,
+        CONF_ADMIN_ONLY: False,
+    }
     await hass.async_block_till_done()
 
     result = await hass.config_entries.flow.async_init(
@@ -235,7 +240,7 @@ async def test_config_and_options_flow(hass: HomeAssistant) -> None:
     result = await hass.config_entries.options.async_init(entry.entry_id)
     result = await hass.config_entries.options.async_configure(
         result["flow_id"],
-        {CONF_AWAY_TEMPERATURE: 14.5, CONF_ADMIN_ONLY: True},
+        {CONF_AWAY_TEMPERATURE: 14.5, CONF_BOOST_TEMPERATURE: 22.0, CONF_ADMIN_ONLY: True},
     )
     assert result["type"] is FlowResultType.CREATE_ENTRY
     await hass.async_block_till_done()

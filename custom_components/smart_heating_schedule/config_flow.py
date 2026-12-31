@@ -22,7 +22,9 @@ import voluptuous as vol
 from .const import (
     CONF_ADMIN_ONLY,
     CONF_AWAY_TEMPERATURE,
+    CONF_BOOST_TEMPERATURE,
     DEFAULT_AWAY_TEMPERATURE,
+    DEFAULT_BOOST_TEMPERATURE,
     DOMAIN,
     TITLE,
 )
@@ -30,6 +32,9 @@ from .const import (
 OPTIONS_SCHEMA = vol.Schema(
     {
         vol.Required(CONF_AWAY_TEMPERATURE): NumberSelector(
+            NumberSelectorConfig(min=5, max=86, step=0.5, mode=NumberSelectorMode.BOX)
+        ),
+        vol.Required(CONF_BOOST_TEMPERATURE): NumberSelector(
             NumberSelectorConfig(min=5, max=86, step=0.5, mode=NumberSelectorMode.BOX)
         ),
         vol.Required(CONF_ADMIN_ONLY): BooleanSelector(),
@@ -41,6 +46,9 @@ def default_options(unit: str) -> dict[str, Any]:
     """Return the options of a new entry."""
     return {
         CONF_AWAY_TEMPERATURE: DEFAULT_AWAY_TEMPERATURE.get(unit, DEFAULT_AWAY_TEMPERATURE["°C"]),
+        CONF_BOOST_TEMPERATURE: DEFAULT_BOOST_TEMPERATURE.get(
+            unit, DEFAULT_BOOST_TEMPERATURE["°C"]
+        ),
         CONF_ADMIN_ONLY: False,
     }
 

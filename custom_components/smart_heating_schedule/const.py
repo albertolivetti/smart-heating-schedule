@@ -25,6 +25,11 @@ CONF_AWAY_TEMPERATURE: Final = "away_temperature"
 DEFAULT_AWAY_TEMPERATURE: Final = {"°C": 15.0, "°F": 59.0}
 AWAY_PRESET: Final = "away"
 
+# Heating on for a few hours, from the slider or the panel.
+CONF_BOOST_TEMPERATURE: Final = "boost_temperature"
+DEFAULT_BOOST_TEMPERATURE: Final = {"°C": 22.0, "°F": 72.0}
+MAX_BOOST_HOURS: Final = 4
+
 WEEKDAYS: Final = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
 
 SLOT_MINUTES: Final = 15

@@ -15,7 +15,7 @@ from .services import async_setup_services
 from .store import ScheduleStore
 from .websocket import async_setup_websocket
 
-PLATFORMS = [Platform.SENSOR, Platform.SWITCH]
+PLATFORMS = [Platform.NUMBER, Platform.SENSOR, Platform.SWITCH]
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 

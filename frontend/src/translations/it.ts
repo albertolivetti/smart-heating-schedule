@@ -117,6 +117,7 @@ export const it: Strings = {
     error: "Impossibile aggiornare il termostato: {error}",
   },
   room: {
+    boost: "Accendi a {temperature} per",
     forced: "Temperatura forzata",
     forced_until: "Fino alle {time}, poi il programma riprende.",
     overridden: "Modifica manuale",
@@ -133,6 +134,7 @@ export const it: Strings = {
     replace: "Sostituisci",
   },
   error: {
+    boost: "Impossibile accendere: {error}",
     save: "Impossibile salvare: {error}",
     resume: "Impossibile ripristinare il programma: {error}",
   },

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import datetime
 from typing import Any
 
 from homeassistant.components.sensor import SensorDeviceClass, SensorEntity
@@ -43,12 +44,15 @@ async def async_setup_entry(
         [
             ActiveSeasonSensor(engine),
             *(ScheduledTemperatureSensor(engine, entity_id) for entity_id in engine.store.rooms),
+            *(ForcedEndSensor(engine, entity_id) for entity_id in engine.store.rooms),
         ]
     )
 
     @callback
     def _room_added(entity_id: str) -> None:
-        async_add_entities([ScheduledTemperatureSensor(engine, entity_id)])
+        async_add_entities(
+            [ScheduledTemperatureSensor(engine, entity_id), ForcedEndSensor(engine, entity_id)]
+        )
 
     entry.async_on_unload(async_dispatcher_connect(hass, SIGNAL_ROOM_ADDED, _room_added))
 
@@ -122,3 +126,19 @@ class ScheduledTemperatureSensor(RoomEntity, SensorEntity):
             ATTR_OVERRIDDEN: status["overridden"],
             ATTR_LAST_ERROR: status["last_error"],
         }
+
+
+class ForcedEndSensor(RoomEntity, SensorEntity):
+    """When the forced temperature ends; unknown when nothing is forced."""
+
+    _attr_device_class = SensorDeviceClass.TIMESTAMP
+
+    def __init__(self, engine: ScheduleEngine, climate_entity_id: str) -> None:
+        """Initialize the sensor."""
+        super().__init__(engine, climate_entity_id, "forced_end")
+
+    @property
+    def native_value(self) -> datetime | None:
+        """Return the end time."""
+        until = self.engine.room_status(self.climate_entity_id)["forced_until"]
+        return dt_util.parse_datetime(until) if until else None

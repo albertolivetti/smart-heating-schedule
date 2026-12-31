@@ -16,11 +16,13 @@
         "title": "Seasonal heating schedule options",
         "data": {
           "away_temperature": "Away temperature",
-          "admin_only": "Only show the panel to administrators"
+          "admin_only": "Only show the panel to administrators",
+          "boost_temperature": "Temperature when switched on for some hours"
         },
         "data_description": {
           "away_temperature": "Used while Away is on, for thermostats that have no away preset. Thermostats with an away preset use that instead.",
-          "admin_only": "Non-admin users can view schedules but never change them."
+          "admin_only": "Non-admin users can view schedules but never change them.",
+          "boost_temperature": "Used by the Heating duration slider and the hour buttons in the panel."
         }
       }
     }
@@ -32,6 +34,9 @@
       },
       "scheduled_temperature": {
         "name": "Scheduled temperature"
+      },
+      "forced_end": {
+        "name": "Heating ends"
       }
     },
     "switch": {
@@ -40,6 +45,11 @@
       },
       "away": {
         "name": "Away"
+      }
+    },
+    "number": {
+      "boost_duration": {
+        "name": "Heating duration"
       }
     }
   },
@@ -53,14 +63,14 @@
     "invalid_schedule": {
       "message": "Invalid schedule: {error}"
     },
-    "force_disabled": {
-      "message": "{entity_id} has its schedule turned off."
-    },
     "force_no_end": {
       "message": "There is no next block for {entity_id}: give a duration or an end time."
     },
     "force_past": {
       "message": "The end time for {entity_id} is in the past."
+    },
+    "force_unavailable": {
+      "message": "{entity_id} is unavailable."
     }
   },
   "issues": {

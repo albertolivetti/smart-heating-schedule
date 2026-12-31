@@ -116,6 +116,7 @@ export const en = {
     error: "Could not update the thermostat: {error}",
   },
   room: {
+    boost: "Heat at {temperature} for",
     forced: "Forced temperature",
     forced_until: "Until {time}, then the schedule resumes.",
     overridden: "Manual change",
@@ -132,6 +133,7 @@ export const en = {
     replace: "Replace",
   },
   error: {
+    boost: "Could not switch heating on: {error}",
     save: "Could not save: {error}",
     resume: "Could not restore the schedule: {error}",
   },

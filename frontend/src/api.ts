@@ -21,6 +21,10 @@ export const saveRoom = (
 export const resumeRoom = (hass: HomeAssistant, entityId: string) =>
   hass.callWS({ type: `${DOMAIN}/room/resume`, entity_id: entityId });
 
+/** Heat at the boost temperature for some hours. */
+export const boostRoom = (hass: HomeAssistant, entityId: string, hours: number) =>
+  hass.callWS({ type: `${DOMAIN}/room/boost`, entity_id: entityId, hours });
+
 export const saveSeasons = (hass: HomeAssistant, seasons: Season[]) =>
   hass.callWS({ type: `${DOMAIN}/seasons/save`, seasons });
 

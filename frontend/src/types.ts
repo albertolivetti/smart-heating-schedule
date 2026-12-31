@@ -59,6 +59,8 @@ export interface PanelState {
   unit: string;
   away: boolean;
   away_temperature: number;
+  /** Used when heating is switched on for a few hours. */
+  boost_temperature: number;
   /** Id of today's season, or null outside every season. */
   season: string | null;
   seasons: Season[];

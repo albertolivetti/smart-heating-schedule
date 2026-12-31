@@ -91,6 +91,8 @@ class ScheduleStore:
         self.last_applied: dict[str, dict[str, Any]] = {}
         # entity_id -> {"temperature": float or None, "until": ISO time in UTC}
         self.forced: dict[str, dict[str, Any]] = {}
+        # Thermostats without a schedule to put back after a forced temperature.
+        self.restoring: dict[str, dict[str, Any]] = {}
 
     async def async_load(self) -> None:
         """Load data from disk, converting temperatures if the unit system changed."""
@@ -125,6 +127,7 @@ class ScheduleStore:
         if not converted:
             self.last_applied = dict(runtime.get("last_applied", {}))
             self.forced = dict(runtime.get("forced", {}))
+            self.restoring = dict(runtime.get("restoring", {}))
         else:
             _LOGGER.info("Converted schedules from %s to %s", stored_unit, self.unit)
             self.async_schedule_save()
@@ -145,7 +148,12 @@ class ScheduleStore:
         }
 
     def _runtime_to_save(self) -> dict[str, Any]:
-        return {"away": self.away, "last_applied": self.last_applied, "forced": self.forced}
+        return {
+            "away": self.away,
+            "last_applied": self.last_applied,
+            "forced": self.forced,
+            "restoring": self.restoring,
+        }
 
     async def async_flush(self) -> None:
         """Write both files now, e.g. before the entry is reloaded."""
