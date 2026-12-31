@@ -55,10 +55,21 @@ export interface Room {
   status: RoomStatus;
 }
 
+/** A range of days not worked, "YYYY-MM-DD", both included. */
+export interface DaysOff {
+  start: string;
+  end: string;
+}
+
 export interface PanelState {
   unit: string;
   away: boolean;
   away_temperature: number;
+  /** When Away turns itself off (ISO), or null. */
+  away_until: string | null;
+  /** Today is a holiday and follows Sunday's program. */
+  holiday: boolean;
+  days_off: DaysOff[];
   /** Used when heating is switched on for a few hours. */
   boost_temperature: number;
   /** Id of today's season, or null outside every season. */

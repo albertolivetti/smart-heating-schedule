@@ -30,6 +30,9 @@ def async_setup_websocket(hass: HomeAssistant) -> None:
         ws_copy_room,
         ws_resume_room,
         ws_boost_room,
+        ws_set_return,
+        ws_add_days_off,
+        ws_remove_days_off,
         ws_save_seasons,
         ws_reset_seasons,
         ws_set_away,
@@ -195,6 +198,62 @@ async def ws_boost_room(
 
     async def action(engine: ScheduleEngine) -> None:
         await engine.async_boost(msg["entity_id"], msg["hours"])
+
+    await _run(hass, connection, msg, action)
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): f"{DOMAIN}/away/return",
+        vol.Required("until"): vol.Any(None, cv.datetime),
+    }
+)
+@websocket_api.async_response
+async def ws_set_return(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Set or clear the time at which Away turns itself off."""
+
+    async def action(engine: ScheduleEngine) -> None:
+        await engine.async_set_return(msg["until"])
+
+    await _run(hass, connection, msg, action)
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): f"{DOMAIN}/days_off/add",
+        vol.Required("start"): cv.date,
+        vol.Required("end"): cv.date,
+    }
+)
+@websocket_api.async_response
+async def ws_add_days_off(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Add days that follow Sunday's program."""
+
+    async def action(engine: ScheduleEngine) -> None:
+        await engine.async_add_days_off(msg["start"], msg["end"])
+
+    await _run(hass, connection, msg, action)
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): f"{DOMAIN}/days_off/remove",
+        vol.Required("start"): cv.date,
+        vol.Required("end"): cv.date,
+    }
+)
+@websocket_api.async_response
+async def ws_remove_days_off(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Remove days off."""
+
+    async def action(engine: ScheduleEngine) -> None:
+        await engine.async_remove_days_off(msg["start"], msg["end"])
 
     await _run(hass, connection, msg, action)
 

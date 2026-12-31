@@ -17,12 +17,14 @@
         "data": {
           "away_temperature": "Away temperature",
           "admin_only": "Only show the panel to administrators",
-          "boost_temperature": "Temperature when switched on for some hours"
+          "boost_temperature": "Temperature when switched on for some hours",
+          "holiday_sensor": "Holiday sensor"
         },
         "data_description": {
           "away_temperature": "Used while Away is on, for thermostats that have no away preset. Thermostats with an away preset use that instead.",
           "admin_only": "Non-admin users can view schedules but never change them.",
-          "boost_temperature": "Used by the Heating duration slider and the hour buttons in the panel."
+          "boost_temperature": "Used by the Heating duration slider and the hour buttons in the panel.",
+          "holiday_sensor": "A Workday sensor. On a holiday from Monday to Friday the thermostats follow Sunday's program."
         }
       }
     }
@@ -37,6 +39,9 @@
       },
       "forced_end": {
         "name": "Heating ends"
+      },
+      "away_return": {
+        "name": "Return"
       }
     },
     "switch": {
@@ -71,6 +76,12 @@
     },
     "force_unavailable": {
       "message": "{entity_id} is unavailable."
+    },
+    "return_past": {
+      "message": "The return time is in the past."
+    },
+    "days_off_invalid": {
+      "message": "Give a first and a last day that is not in the past."
     }
   },
   "issues": {
@@ -153,6 +164,16 @@
         "until": {
           "name": "Until",
           "description": "End date and time."
+        }
+      }
+    },
+    "away_until": {
+      "name": "Away until",
+      "description": "Turns Away on until a date and time, then turns it off.",
+      "fields": {
+        "until": {
+          "name": "Return",
+          "description": "Date and time you are back."
         }
       }
     }

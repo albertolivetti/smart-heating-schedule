@@ -27,6 +27,13 @@ force_temperature:
       selector:
         datetime:
 
+away_until:
+  fields:
+    until:
+      required: true
+      selector:
+        datetime:
+
 get_schedule:
   fields:
     entity_id:

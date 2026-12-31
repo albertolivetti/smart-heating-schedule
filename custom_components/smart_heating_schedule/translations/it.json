@@ -17,12 +17,14 @@
         "data": {
           "away_temperature": "Temperatura fuori casa",
           "admin_only": "Mostra il pannello solo agli amministratori",
-          "boost_temperature": "Temperatura accensione a tempo"
+          "boost_temperature": "Temperatura accensione a tempo",
+          "holiday_sensor": "Sensore dei giorni festivi"
         },
         "data_description": {
           "away_temperature": "Usata quando Fuori casa è attivo, per i termostati senza il preset Fuori casa. I termostati con quel preset usano il preset.",
           "admin_only": "Gli utenti non amministratori possono vedere i programmi ma non modificarli.",
-          "boost_temperature": "Usata dallo slider Durata accensione e dai pulsanti delle ore nel pannello."
+          "boost_temperature": "Usata dallo slider Durata accensione e dai pulsanti delle ore nel pannello.",
+          "holiday_sensor": "Un sensore Giorno lavorativo (Workday). Nei festivi dal lunedì al venerdì i termostati seguono il programma della domenica."
         }
       }
     }
@@ -37,6 +39,9 @@
       },
       "forced_end": {
         "name": "Fine accensione"
+      },
+      "away_return": {
+        "name": "Rientro"
       }
     },
     "switch": {
@@ -71,6 +76,12 @@
     },
     "force_unavailable": {
       "message": "{entity_id} non è raggiungibile."
+    },
+    "return_past": {
+      "message": "L'orario di rientro è già passato."
+    },
+    "days_off_invalid": {
+      "message": "Indica un primo e un ultimo giorno non passati."
     }
   },
   "issues": {
@@ -153,6 +164,16 @@
         "until": {
           "name": "Fino a",
           "description": "Data e ora di fine."
+        }
+      }
+    },
+    "away_until": {
+      "name": "Fuori casa fino a",
+      "description": "Attiva Fuori casa fino a una data e ora, poi lo disattiva.",
+      "fields": {
+        "until": {
+          "name": "Rientro",
+          "description": "Data e ora in cui torni."
         }
       }
     }

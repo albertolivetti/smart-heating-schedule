@@ -2,14 +2,14 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from typing import Any
 from zoneinfo import ZoneInfo
 
 from freezegun.api import FrozenDateTimeFactory
 from homeassistant.components.climate import HVACMode
 from homeassistant.const import STATE_UNAVAILABLE
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, ServiceCall, ServiceResponse, SupportsResponse
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import entity_registry as er, issue_registry as ir
 from homeassistant.util.unit_system import US_CUSTOMARY_SYSTEM
@@ -934,3 +934,109 @@ async def test_disabling_the_schedule_keeps_the_boost_and_then_stops(
     await move_to(hass, freezer, datetime(2026, 10, 26, 13, 0, 1, tzinfo=TZ))
 
     assert set_hvac_mode[-1].data["hvac_mode"] == HVACMode.OFF
+
+
+async def test_away_turns_off_at_the_return_time(
+    hass: HomeAssistant,
+    config_entry: MockConfigEntry,
+    calls,
+    heat_state,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    climate(hass, heat_state)
+    await setup_integration(hass, config_entry)
+    await add_room(hass)
+    engine = engine_of(hass)
+
+    await hass.services.async_call(
+        DOMAIN, "away_until", {"until": "2026-10-27 08:00:00"}, blocking=True
+    )
+    await hass.async_block_till_done()
+    assert engine.away
+
+    await hass.config_entries.async_reload(config_entry.entry_id)
+    await hass.async_block_till_done()
+    engine = engine_of(hass)
+    assert engine.away
+
+    await move_to(hass, freezer, datetime(2026, 10, 27, 8, 0, 1, tzinfo=TZ))
+    assert not engine.away
+    assert engine.store.away_until is None
+
+    with pytest.raises(ServiceValidationError):
+        await engine.async_set_return(datetime(2026, 1, 1, tzinfo=TZ))
+
+
+async def test_holiday_follows_the_sunday_program(
+    hass: HomeAssistant, config_entry: MockConfigEntry, calls, heat_state
+) -> None:
+    set_temperature = calls[0]
+    workday = "binary_sensor.workday"
+
+    async def check_date(call: ServiceCall) -> ServiceResponse:
+        # Monday 26 October 2026 is a holiday here.
+        return {workday: {"workday": call.data["check_date"] != date(2026, 10, 26)}}
+
+    hass.services.async_register(
+        "workday", "check_date", check_date, supports_response=SupportsResponse.ONLY
+    )
+    hass.config_entries.async_update_entry(
+        config_entry, options={**config_entry.options, "holiday_sensor": workday}
+    )
+    climate(hass, heat_state)
+    await setup_integration(hass, config_entry)
+    await add_room(hass)
+    engine = engine_of(hass)
+    weekdays = ["mon", "tue", "wed", "thu", "fri", "sat"]
+    programs = programs_by_season(
+        {
+            "autumn": [
+                program("Week", weekdays, ("00:00", 18)),
+                program("Sunday", ["sun"], ("00:00", 21)),
+            ]
+        }
+    )
+    await engine.async_update_room(CLIMATE, programs=programs)
+
+    assert set_temperature[-1].data["temperature"] == 21
+    assert engine.as_dict()["holiday"]
+
+
+async def test_day_off_follows_the_sunday_program(
+    hass: HomeAssistant, config_entry: MockConfigEntry, calls, heat_state, hass_ws_client
+) -> None:
+    set_temperature = calls[0]
+    climate(hass, heat_state)
+    await setup_integration(hass, config_entry)
+    await add_room(hass)
+    engine = engine_of(hass)
+    programs = programs_by_season(
+        {
+            "autumn": [
+                program("Week", ["mon", "tue", "wed", "thu", "fri", "sat"], ("00:00", 18)),
+                program("Sunday", ["sun"], ("00:00", 21)),
+            ]
+        }
+    )
+    await engine.async_update_room(CLIMATE, programs=programs)
+    assert set_temperature[-1].data["temperature"] == 18
+    client = await hass_ws_client(hass)
+    today = {"start": "2026-10-26", "end": "2026-10-26"}
+
+    await client.send_json_auto_id({"type": f"{DOMAIN}/days_off/add", **today})
+    assert (await client.receive_json())["success"]
+    await hass.async_block_till_done()
+    assert set_temperature[-1].data["temperature"] == 21
+
+    await hass.config_entries.async_reload(config_entry.entry_id)
+    await hass.async_block_till_done()
+    engine = engine_of(hass)
+    assert engine.store.days_off == [today]
+
+    await client.send_json_auto_id({"type": f"{DOMAIN}/days_off/remove", **today})
+    assert (await client.receive_json())["success"]
+    await hass.async_block_till_done()
+    assert set_temperature[-1].data["temperature"] == 18
+
+    with pytest.raises(ServiceValidationError):
+        await engine.async_add_days_off(date(2026, 1, 1), date(2026, 1, 2))

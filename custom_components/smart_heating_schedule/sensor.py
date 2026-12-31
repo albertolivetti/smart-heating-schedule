@@ -43,6 +43,7 @@ async def async_setup_entry(
     async_add_entities(
         [
             ActiveSeasonSensor(engine),
+            ReturnSensor(engine),
             *(ScheduledTemperatureSensor(engine, entity_id) for entity_id in engine.store.rooms),
             *(ForcedEndSensor(engine, entity_id) for entity_id in engine.store.rooms),
         ]
@@ -141,4 +142,20 @@ class ForcedEndSensor(RoomEntity, SensorEntity):
     def native_value(self) -> datetime | None:
         """Return the end time."""
         until = self.engine.room_status(self.climate_entity_id)["forced_until"]
+        return dt_util.parse_datetime(until) if until else None
+
+
+class ReturnSensor(GlobalEntity, SensorEntity):
+    """When Away turns itself off; unknown without a return time."""
+
+    _attr_device_class = SensorDeviceClass.TIMESTAMP
+
+    def __init__(self, engine: ScheduleEngine) -> None:
+        """Initialize the sensor."""
+        super().__init__(engine, "away_return")
+
+    @property
+    def native_value(self) -> datetime | None:
+        """Return the return time."""
+        until = self.engine.store.away_until
         return dt_util.parse_datetime(until) if until else None

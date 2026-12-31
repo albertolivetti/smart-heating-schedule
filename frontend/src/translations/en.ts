@@ -6,6 +6,8 @@ export const en = {
     "The seasonal heating schedule is not set up. Add the integration under Settings → Devices & services.",
   read_only: "Only administrators can change schedules.",
   away: {
+    back: "Back on",
+    back_hint: "With a date, Away turns itself off then.",
     label: "Away",
     active: "Away is on",
     preset: "The thermostat uses its away preset. The schedule resumes when you turn Away off.",
@@ -53,6 +55,7 @@ export const en = {
     delete_text: "Delete {name} and the programs in it?",
   },
   now: {
+    holiday: "Holiday: following Sunday's program",
     title: "Now",
     scheduled: "requested",
     off: "Off",
@@ -104,6 +107,14 @@ export const en = {
     divider: "Change at {time}: drag, or use the left and right arrow keys",
     name: "Name",
     name_placeholder: "Optional, e.g. Wake up",
+  },
+  days_off: {
+    title: "Days off",
+    hint: "These days follow Sunday's program.",
+    today: "I am home today",
+    undo_today: "Undo: I work today",
+    from: "From",
+    to: "To (optional)",
   },
   status: {
     until: "{temperature} until {time}",

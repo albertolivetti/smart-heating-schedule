@@ -24,6 +24,12 @@ Una **forzatura** (azione `force_temperature`) vale più del programma e di Fuor
 
 Per **accendere per qualche ora** ci sono i pulsanti **1 h – 4 h** nel pannello e lo slider *Durata accensione* (a 0 torna al programma). La temperatura è quella delle opzioni, 22 °C di partenza.
 
+Con **Fuori casa** attivo puoi indicare il **rientro** (nel pannello o con l'azione `away_until`): a quell'ora Fuori casa si disattiva da solo.
+
+Nei **giorni liberi** scelti nel pannello (anche con il pulsante *Oggi sono a casa*) si usa il programma della domenica.
+
+Nei **festivi** dal lunedì al venerdì si usa il programma della domenica, se nelle opzioni indichi un sensore *Giorno lavorativo* (Workday).
+
 ## Come comanda il termostato
 
 | Situazione | Comando |
@@ -145,6 +151,7 @@ In **Impostazioni → Dispositivi e servizi → Cronotermostato stagionale → C
 
 - **Temperatura fuori casa**, per i termostati senza preset `away`;
 - **Temperatura accensione a tempo**;
+- **Sensore dei giorni festivi**;
 - **Mostra il pannello solo agli amministratori**.
 
 ## Dati

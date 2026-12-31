@@ -25,6 +25,9 @@ CONF_AWAY_TEMPERATURE: Final = "away_temperature"
 DEFAULT_AWAY_TEMPERATURE: Final = {"°C": 15.0, "°F": 59.0}
 AWAY_PRESET: Final = "away"
 
+# A workday binary sensor: its holidays follow Sunday's program.
+CONF_HOLIDAY_SENSOR: Final = "holiday_sensor"
+
 # Heating on for a few hours, from the slider or the panel.
 CONF_BOOST_TEMPERATURE: Final = "boost_temperature"
 DEFAULT_BOOST_TEMPERATURE: Final = {"°C": 22.0, "°F": 72.0}
@@ -58,5 +61,6 @@ ATTR_FORCED_UNTIL: Final = "forced_until"
 
 SERVICE_RESUME_SCHEDULE: Final = "resume_schedule"
 SERVICE_FORCE_TEMPERATURE: Final = "force_temperature"
+SERVICE_AWAY_UNTIL: Final = "away_until"
 SERVICE_GET_SCHEDULE: Final = "get_schedule"
 SERVICE_SET_SCHEDULE: Final = "set_schedule"

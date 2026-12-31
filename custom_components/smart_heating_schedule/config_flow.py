@@ -13,6 +13,8 @@ from homeassistant.config_entries import (
 from homeassistant.core import callback
 from homeassistant.helpers.selector import (
     BooleanSelector,
+    EntitySelector,
+    EntitySelectorConfig,
     NumberSelector,
     NumberSelectorConfig,
     NumberSelectorMode,
@@ -23,6 +25,7 @@ from .const import (
     CONF_ADMIN_ONLY,
     CONF_AWAY_TEMPERATURE,
     CONF_BOOST_TEMPERATURE,
+    CONF_HOLIDAY_SENSOR,
     DEFAULT_AWAY_TEMPERATURE,
     DEFAULT_BOOST_TEMPERATURE,
     DOMAIN,
@@ -36,6 +39,9 @@ OPTIONS_SCHEMA = vol.Schema(
         ),
         vol.Required(CONF_BOOST_TEMPERATURE): NumberSelector(
             NumberSelectorConfig(min=5, max=86, step=0.5, mode=NumberSelectorMode.BOX)
+        ),
+        vol.Optional(CONF_HOLIDAY_SENSOR): EntitySelector(
+            EntitySelectorConfig(domain="binary_sensor", integration="workday")
         ),
         vol.Required(CONF_ADMIN_ONLY): BooleanSelector(),
     }

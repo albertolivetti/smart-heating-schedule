@@ -7,6 +7,8 @@ export const it: Strings = {
     "Il cronotermostato stagionale non è configurato. Aggiungi l'integrazione in Impostazioni → Dispositivi e servizi.",
   read_only: "Solo gli amministratori possono modificare la programmazione.",
   away: {
+    back: "Rientro",
+    back_hint: "Con una data, Fuori casa si disattiva da solo.",
     label: "Fuori casa",
     active: "Fuori casa attivo",
     preset: "Il termostato usa il suo preset Fuori casa. Il programma riprende quando disattivi Fuori casa.",
@@ -54,6 +56,7 @@ export const it: Strings = {
     delete_text: "Eliminare {name} e i suoi programmi?",
   },
   now: {
+    holiday: "Festivo: programma della domenica",
     title: "Adesso",
     scheduled: "richiesti",
     off: "Spento",
@@ -105,6 +108,14 @@ export const it: Strings = {
     divider: "Cambio alle {time}: trascina, oppure usa le frecce sinistra e destra",
     name: "Nome",
     name_placeholder: "Facoltativo, es. Risveglio",
+  },
+  days_off: {
+    title: "Giorni liberi",
+    hint: "In questi giorni si usa il programma della domenica.",
+    today: "Oggi sono a casa",
+    undo_today: "Annulla: oggi lavoro",
+    from: "Dal",
+    to: "Al (facoltativo)",
   },
   status: {
     until: "{temperature} fino alle {time}",

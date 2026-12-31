@@ -183,12 +183,17 @@ class DayPlan:
     program: Program | None
 
 
-def day_plan(room: RoomSchedule, seasons: list[Season], day: date) -> DayPlan:
-    """Return the blocks of a room on a date; off outside seasons and programs."""
+def day_plan(
+    room: RoomSchedule, seasons: list[Season], day: date, holiday: bool = False
+) -> DayPlan:
+    """Return the blocks of a room on a date; off outside seasons and programs.
+
+    A holiday follows Sunday's program.
+    """
     season = season_for(seasons, day)
     if season is None:
         return DayPlan(OFF_DAY, None, None)
-    program = room.program_for(season.id, day.weekday())
+    program = room.program_for(season.id, 6 if holiday else day.weekday())
     if program is None:
         return DayPlan(OFF_DAY, season, None)
     return DayPlan(program.blocks, season, program)

@@ -85,8 +85,12 @@ class ScheduleStore:
         )
         self.unit: str = hass.config.units.temperature_unit
         self.seasons: list[Season] = []
+        # Days not worked, as {"start": "YYYY-MM-DD", "end": "YYYY-MM-DD"}.
+        self.days_off: list[dict[str, str]] = []
         self.rooms: dict[str, RoomSchedule] = {}
         self.away: bool = False
+        # ISO time in UTC at which Away turns itself off.
+        self.away_until: str | None = None
         # entity_id -> {"key": target key, "mode": ..., "temperature": ...}
         self.last_applied: dict[str, dict[str, Any]] = {}
         # entity_id -> {"temperature": float or None, "until": ISO time in UTC}
@@ -108,6 +112,7 @@ class ScheduleStore:
                 _LOGGER.error("Stored seasons are invalid, using the defaults: %s", err)
                 self.seasons = default_seasons(self.hass.config.language)
 
+        self.days_off = list(data.get("days_off", []))
         stored_unit = data.get("unit") or self.unit
         converted = False
         for entity_id, raw in data.get("rooms", {}).items():
@@ -124,6 +129,7 @@ class ScheduleStore:
         runtime = await self._runtime_store.async_load() or {}
         # Version 1 had a presence mode; a forced "away" becomes Away.
         self.away = bool(runtime.get("away", runtime.get("presence_mode") == "away"))
+        self.away_until = runtime.get("away_until")
         if not converted:
             self.last_applied = dict(runtime.get("last_applied", {}))
             self.forced = dict(runtime.get("forced", {}))
@@ -144,12 +150,14 @@ class ScheduleStore:
         return {
             "unit": self.unit,
             "seasons": [season.as_dict() for season in self.seasons],
+            "days_off": self.days_off,
             "rooms": {entity_id: room.as_dict() for entity_id, room in self.rooms.items()},
         }
 
     def _runtime_to_save(self) -> dict[str, Any]:
         return {
             "away": self.away,
+            "away_until": self.away_until,
             "last_applied": self.last_applied,
             "forced": self.forced,
             "restoring": self.restoring,

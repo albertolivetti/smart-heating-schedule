@@ -25,6 +25,16 @@ export const resumeRoom = (hass: HomeAssistant, entityId: string) =>
 export const boostRoom = (hass: HomeAssistant, entityId: string, hours: number) =>
   hass.callWS({ type: `${DOMAIN}/room/boost`, entity_id: entityId, hours });
 
+/** Set ("YYYY-MM-DDTHH:MM", Home Assistant's time) or clear the return from Away. */
+export const setReturn = (hass: HomeAssistant, until: string | null) =>
+  hass.callWS({ type: `${DOMAIN}/away/return`, until });
+
+export const addDaysOff = (hass: HomeAssistant, start: string, end: string) =>
+  hass.callWS({ type: `${DOMAIN}/days_off/add`, start, end });
+
+export const removeDaysOff = (hass: HomeAssistant, start: string, end: string) =>
+  hass.callWS({ type: `${DOMAIN}/days_off/remove`, start, end });
+
 export const saveSeasons = (hass: HomeAssistant, seasons: Season[]) =>
   hass.callWS({ type: `${DOMAIN}/seasons/save`, seasons });
 

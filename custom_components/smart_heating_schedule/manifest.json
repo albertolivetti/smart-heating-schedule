@@ -1,6 +1,7 @@
 {
   "domain": "smart_heating_schedule",
   "name": "Cronotermostato stagionale",
+  "after_dependencies": ["workday"],
   "codeowners": ["@albertolivetti"],
   "config_flow": true,
   "dependencies": ["frontend", "http", "panel_custom", "repairs", "websocket_api"],

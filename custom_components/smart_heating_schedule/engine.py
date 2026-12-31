@@ -28,6 +28,7 @@ from homeassistant.helpers.event import (
     async_call_later,
     async_track_point_in_time,
     async_track_state_change_event,
+    async_track_time_change,
 )
 from homeassistant.helpers.start import async_at_started
 from homeassistant.util import dt as dt_util
@@ -45,6 +46,7 @@ from .const import (
     AWAY_PRESET,
     CONF_AWAY_TEMPERATURE,
     CONF_BOOST_TEMPERATURE,
+    CONF_HOLIDAY_SENSOR,
     DEFAULT_AWAY_TEMPERATURE,
     DEFAULT_BOOST_TEMPERATURE,
     DOMAIN,
@@ -70,6 +72,9 @@ from .store import ScheduleStore
 _LOGGER = logging.getLogger(__name__)
 
 RETRY_DELAY = 300
+# How many days around today are asked whether they are holidays; the
+# resolver looks this far too.
+HOLIDAY_DAYS = 8
 
 
 class Reason(StrEnum):
@@ -108,6 +113,8 @@ class ScheduleEngine:
         self._expiries: dict[str, CALLBACK_TYPE] = {}
         self._locks: dict[str, asyncio.Lock] = {}
         self._unsubs: list[CALLBACK_TYPE] = []
+        self._away_end: CALLBACK_TYPE | None = None
+        self.holidays: frozenset[date] = frozenset()
         self._climate_unsub: CALLBACK_TYPE | None = None
 
     # ------------------------------------------------------------------
@@ -119,6 +126,17 @@ class ScheduleEngine:
             self.hass.bus.async_listen(er.EVENT_ENTITY_REGISTRY_UPDATED, self._registry_updated)
         )
         self._track_climate_entities()
+        self._drop_past_return()
+        if sensor := self.holiday_sensor:
+            # Ask again every night, and when the sensor changes or appears.
+            self._unsubs.append(
+                async_track_time_change(
+                    self.hass, self._holidays_changed, hour=0, minute=0, second=30
+                )
+            )
+            self._unsubs.append(
+                async_track_state_change_event(self.hass, [sensor], self._holidays_changed)
+            )
         for entity_id in self.store.rooms:
             self._update_segment(entity_id, dt_util.now())
         # A forced temperature that ran out while we were stopped is dropped:
@@ -131,6 +149,7 @@ class ScheduleEngine:
         self._unsubs.append(async_at_started(self.hass, self._async_at_started))
 
     async def _async_at_started(self, _hass: HomeAssistant) -> None:
+        await self._async_load_holidays()
         self._started = True
         self._check_missing_entities()
         await asyncio.gather(
@@ -153,6 +172,7 @@ class ScheduleEngine:
         self._timers.clear()
         self._retries.clear()
         self._expiries.clear()
+        self._cancel_away_end()
         if self._climate_unsub:
             self._climate_unsub()
             self._climate_unsub = None
@@ -173,16 +193,27 @@ class ScheduleEngine:
             return DEFAULT_AWAY_TEMPERATURE.get(self.store.unit, DEFAULT_AWAY_TEMPERATURE["°C"])
         return float(value)
 
-    async def async_set_away(self, away: bool, source: str | None = None) -> None:
+    async def async_set_away(
+        self, away: bool, source: str | None = None, until: datetime | None = None
+    ) -> None:
         """Turn Away on or off.
 
         ``source`` is a thermostat whose away preset was changed on the device
         or its card: it already is where the user put it, so nothing is sent
         to it, and leaving away there counts as a manual change.
+        ``until`` is when Away turns itself off again.
         """
+        if until is not None:
+            until = dt_util.as_utc(until)
+            if until <= dt_util.utcnow():
+                raise _service_error("return_past")
         if away == self.store.away:
+            if away and until is not None:
+                self._set_return(until)
+                self._notify()
             return
         self.store.away = away
+        self._set_return(until if away else None)
         self.store.async_schedule_runtime_save()
         if away:
             # Leaving home cancels temperatures forced before.
@@ -205,6 +236,125 @@ class ScheduleEngine:
             default = DEFAULT_BOOST_TEMPERATURE["°C"]
             return DEFAULT_BOOST_TEMPERATURE.get(self.store.unit, default)
         return float(value)
+
+    async def async_set_return(self, until: datetime | None) -> None:
+        """Be away until a time, or forget the return time and stay away."""
+        if until is not None:
+            await self.async_set_away(True, until=until)
+            return
+        self._set_return(None)
+        self._notify()
+
+    def _set_return(self, until: datetime | None) -> None:
+        self.store.away_until = until.isoformat() if until else None
+        self.store.async_schedule_runtime_save()
+        self._arm_away_end()
+
+    def _cancel_away_end(self) -> None:
+        if self._away_end:
+            self._away_end()
+            self._away_end = None
+
+    def _arm_away_end(self) -> None:
+        self._cancel_away_end()
+        if not self.store.away_until:
+            return
+
+        @callback
+        def _back(_now: datetime) -> None:
+            self._away_end = None
+            self.hass.async_create_task(self.async_set_away(False))
+
+        until = dt_util.parse_datetime(self.store.away_until)
+        self._away_end = async_track_point_in_time(self.hass, _back, until)
+
+    def _drop_past_return(self) -> None:
+        """At startup: come back if the return time passed, else wait for it."""
+        until = self.store.away_until and dt_util.parse_datetime(self.store.away_until)
+        if not self.store.away or (until and until <= dt_util.utcnow()):
+            if until:
+                self.store.away = False
+            self.store.away_until = None
+            self.store.async_schedule_runtime_save()
+        self._arm_away_end()
+
+    # ------------------------------------------------------------------
+    # Days off
+
+    def _is_day_off(self, day: date) -> bool:
+        iso = day.isoformat()
+        return any(item["start"] <= iso <= item["end"] for item in self.store.days_off)
+
+    async def async_add_days_off(self, start: date, end: date) -> None:
+        """Make some days follow Sunday's program."""
+        today = dt_util.now().date()
+        if end < start or end < today:
+            raise _service_error("days_off_invalid")
+        item = {"start": start.isoformat(), "end": end.isoformat()}
+        # Ranges well in the past no longer matter to any schedule.
+        oldest = (today - timedelta(days=HOLIDAY_DAYS)).isoformat()
+        kept = [old for old in self.store.days_off if old["end"] >= oldest and old != item]
+        await self._async_set_days_off(sorted([*kept, item], key=lambda old: old["start"]))
+
+    async def async_remove_days_off(self, start: date, end: date) -> None:
+        """Forget days off that were added."""
+        item = {"start": start.isoformat(), "end": end.isoformat()}
+        await self._async_set_days_off([old for old in self.store.days_off if old != item])
+
+    async def _async_set_days_off(self, days_off: list[dict[str, str]]) -> None:
+        self.store.days_off = days_off
+        self.store.async_schedule_save()
+        await asyncio.gather(
+            *(self.async_evaluate(entity_id, Reason.EDIT) for entity_id in list(self.store.rooms))
+        )
+        self._notify()
+
+    # ------------------------------------------------------------------
+    # Holidays
+
+    @property
+    def holiday_sensor(self) -> str | None:
+        """Return the workday sensor that knows the holidays, if one is set."""
+        return self.entry.options.get(CONF_HOLIDAY_SENSOR)
+
+    async def _async_load_holidays(self) -> None:
+        """Ask the workday sensor which weekdays around today are holidays."""
+        if not (sensor := self.holiday_sensor):
+            return
+        today = dt_util.now().date()
+        holidays = set()
+        try:
+            for offset in range(-HOLIDAY_DAYS, HOLIDAY_DAYS + 1):
+                day = today + timedelta(days=offset)
+                if day.weekday() >= 5:
+                    continue
+                response = await self.hass.services.async_call(
+                    "workday",
+                    "check_date",
+                    {"entity_id": sensor, "check_date": day},
+                    blocking=True,
+                    return_response=True,
+                )
+                if not response[sensor]["workday"]:
+                    holidays.add(day)
+        except (HomeAssistantError, vol.Invalid, KeyError) as err:
+            # Keep what is already known; the next change asks again.
+            _LOGGER.warning("Could not read the holidays from %s: %s", sensor, err)
+            return
+        self.holidays = frozenset(holidays)
+
+    @callback
+    def _holidays_changed(self, _event: Any) -> None:
+        self.hass.async_create_task(self._async_refresh_holidays())
+
+    async def _async_refresh_holidays(self) -> None:
+        before = self.holidays
+        await self._async_load_holidays()
+        if self.holidays == before:
+            return
+        await asyncio.gather(
+            *(self.async_evaluate(entity_id, Reason.EDIT) for entity_id in list(self.store.rooms))
+        )
 
     def _target(self, entity_id: str, segment: Segment) -> tuple[str, Target]:
         """Return the target key and what to send for a segment."""
@@ -355,7 +505,8 @@ class ScheduleEngine:
 
     def plan(self, room: RoomSchedule, day: date) -> DayPlan:
         """Return what a room does on a date."""
-        return day_plan(room, self.store.seasons, day)
+        free = day in self.holidays or self._is_day_off(day)
+        return day_plan(room, self.store.seasons, day, free)
 
     def _update_segment(self, entity_id: str, now: datetime) -> Segment | None:
         """Recalculate the current segment and (re)schedule the next transition."""
@@ -769,6 +920,9 @@ class ScheduleEngine:
         return {
             "unit": self.store.unit,
             "away": self.away,
+            "away_until": self.store.away_until,
+            "holiday": dt_util.now().date() in self.holidays,
+            "days_off": self.store.days_off,
             "away_temperature": self.away_temperature,
             "boost_temperature": self.boost_temperature,
             "season": today.id if today else None,
@@ -784,7 +938,7 @@ class ScheduleEngine:
         async_dispatcher_send(self.hass, SIGNAL_UPDATED)
 
 
-def _service_error(key: str, entity_id: str) -> ServiceValidationError:
+def _service_error(key: str, entity_id: str = "") -> ServiceValidationError:
     return ServiceValidationError(
         translation_domain=DOMAIN,
         translation_key=key,

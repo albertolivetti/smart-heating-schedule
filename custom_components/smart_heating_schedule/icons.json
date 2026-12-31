@@ -7,6 +7,9 @@
       "scheduled_temperature": {
         "default": "mdi:thermometer-auto"
       },
+      "away_return": {
+        "default": "mdi:home-clock"
+      },
       "forced_end": {
         "default": "mdi:timer-outline"
       }
@@ -37,6 +40,9 @@
     },
     "force_temperature": {
       "service": "mdi:thermometer-alert"
+    },
+    "away_until": {
+      "service": "mdi:home-clock"
     },
     "get_schedule": {
       "service": "mdi:calendar-search"

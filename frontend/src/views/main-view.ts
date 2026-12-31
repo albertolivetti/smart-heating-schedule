@@ -5,7 +5,8 @@ import { keyed } from "lit/directives/keyed.js";
 import { repeat } from "lit/directives/repeat.js";
 
 import { BANDS, OFF_COLOR } from "../colors";
-import { addRoom, boostRoom, removeRoom, resetSeasons, saveRoom, saveSeasons, setAway } from "../api";
+import { addRoom, boostRoom, removeRoom, resetSeasons, saveRoom, saveSeasons, setAway, setReturn } from "../api";
+import "../components/days-off";
 import "../components/dialog";
 import "../components/program-card";
 import "../components/resume-row";
@@ -295,7 +296,14 @@ export class MainView extends LitElement {
         ${room ? this._renderEntity(room) : this._renderEmpty()} ${this._renderSeasons()}
         ${room
           ? html`<div class="columns">
-              ${this._renderNow(room)}
+              <div class="side">
+                ${this._renderNow(room)}
+                <shs-days-off
+                  .hass=${this.hass}
+                  .localize=${this.localize}
+                  .daysOff=${this.state.days_off}
+                ></shs-days-off>
+              </div>
               <section class="programs">${this._renderPrograms(room)}</section>
             </div>`
           : nothing}
@@ -529,6 +537,15 @@ export class MainView extends LitElement {
         ? html`<div class="away-banner">
             <strong>${this.localize("away.active")}</strong>
             <span class="small">${awayText}</span>
+            <label class="back small"
+              >${this.localize("away.back")}
+              <input
+                type="datetime-local"
+                .value=${this._localInput(this.state.away_until)}
+                @change=${(e: Event) => this._setReturn((e.target as HTMLInputElement).value)}
+              />
+            </label>
+            <span class="secondary small">${this.localize("away.back_hint")}</span>
           </div>`
         : html`<div class="big">
               ${overridden
@@ -567,6 +584,7 @@ export class MainView extends LitElement {
                 </dd>
               </div>
             </dl>`}
+      ${this.state.holiday ? html`<span class="secondary small">${this.localize("now.holiday")}</span>` : nothing}
       <div class="boost">
         <span class="small"
           >${this.localize("room.boost", {
@@ -588,6 +606,21 @@ export class MainView extends LitElement {
       await boostRoom(this.hass, entityId, hours);
     } catch (err: any) {
       showToast(this, this.localize("error.boost", { error: err?.message ?? String(err) }));
+    }
+  }
+
+  /** An ISO time as the value of a datetime-local input, in Home Assistant's zone. */
+  private _localInput(iso: string | null): string {
+    if (!iso) return "";
+    const text = new Date(iso).toLocaleString("sv-SE", { timeZone: this.hass.config.time_zone });
+    return text.slice(0, 16).replace(" ", "T");
+  }
+
+  private async _setReturn(value: string) {
+    try {
+      await setReturn(this.hass, value || null);
+    } catch (err: any) {
+      showToast(this, this.localize("error.save", { error: err?.message ?? String(err) }));
     }
   }
 
@@ -1084,6 +1117,26 @@ export class MainView extends LitElement {
       .boost button:focus-visible {
         border-color: var(--primary-color);
         color: var(--primary-color);
+      }
+      .back {
+        align-items: center;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+      .back input {
+        background: var(--card-background-color);
+        border: 1px solid var(--divider-color);
+        border-radius: 8px;
+        color: var(--primary-text-color);
+        font: inherit;
+        padding: 6px 8px;
+      }
+      .side {
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+        min-width: 0;
       }
       .now.overridden {
         box-shadow: inset 0 0 0 2px var(--warning-color, #ff9800);

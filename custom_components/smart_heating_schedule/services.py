@@ -19,6 +19,7 @@ import voluptuous as vol
 
 from .const import (
     DOMAIN,
+    SERVICE_AWAY_UNTIL,
     SERVICE_FORCE_TEMPERATURE,
     SERVICE_GET_SCHEDULE,
     SERVICE_RESUME_SCHEDULE,
@@ -48,6 +49,9 @@ FORCE_SCHEMA = vol.All(
 )
 
 
+AWAY_UNTIL_SCHEMA = vol.Schema({vol.Required("until"): cv.datetime})
+
+
 def get_engine(hass: HomeAssistant) -> ScheduleEngine:
     """Return the engine of the loaded config entry."""
     entries = hass.config_entries.async_loaded_entries(DOMAIN)
@@ -72,6 +76,9 @@ def async_setup_services(hass: HomeAssistant) -> None:
             until = dt_util.utcnow() + duration
         for entity_id in await async_extract_entity_ids(call):
             await engine.async_force(entity_id, call.data.get("temperature"), until)
+
+    async def away_until(call: ServiceCall) -> None:
+        await get_engine(hass).async_set_return(call.data["until"])
 
     async def get_schedule(call: ServiceCall) -> ServiceResponse:
         engine = get_engine(hass)
@@ -118,6 +125,7 @@ def async_setup_services(hass: HomeAssistant) -> None:
     hass.services.async_register(
         DOMAIN, SERVICE_FORCE_TEMPERATURE, force_temperature, schema=FORCE_SCHEMA
     )
+    hass.services.async_register(DOMAIN, SERVICE_AWAY_UNTIL, away_until, schema=AWAY_UNTIL_SCHEMA)
     hass.services.async_register(
         DOMAIN,
         SERVICE_GET_SCHEDULE,
