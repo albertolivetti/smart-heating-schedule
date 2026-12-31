@@ -424,7 +424,7 @@ class ScheduleEngine:
         if self.away:
             # Away never turns heating on where the schedule has it off.
             if segment.temperature is None:
-                return "away|off", None
+                return "away|off", PresetTarget(AWAY_PRESET, None)
             return f"away|{self.away_temperature}", PresetTarget(AWAY_PRESET, self.away_temperature)
         return f"schedule|{segment.key}", segment.temperature
 

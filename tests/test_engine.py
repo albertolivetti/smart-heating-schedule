@@ -565,8 +565,10 @@ async def test_away_keeps_heating_off_outside_seasons(
 
     await config_entry.runtime_data.async_set_away(True)
     await hass.async_block_till_done()
-    assert not set_preset
+    # The thermostat shows Away while it stays off.
+    assert set_preset[-1].data["preset_mode"] == "away"
     assert not set_temperature
+    set_preset.clear()
     # Autumn starts during Away: the away preset is used from then on.
     await move_to(hass, freezer, datetime(2026, 9, 1, 0, 0, 1, tzinfo=TZ))
     assert set_preset[-1].data["preset_mode"] == "away"
@@ -934,6 +936,40 @@ async def test_disabling_the_schedule_keeps_the_boost_and_then_stops(
     await move_to(hass, freezer, datetime(2026, 10, 26, 13, 0, 1, tzinfo=TZ))
 
     assert set_hvac_mode[-1].data["hvac_mode"] == HVACMode.OFF
+
+
+async def test_away_shows_on_a_thermostat_that_stays_off(
+    hass: HomeAssistant, config_entry: MockConfigEntry, calls, boiler_state
+) -> None:
+    set_temperature, set_mode, set_preset = calls
+    climate(hass, boiler_state)
+    await setup_integration(hass, config_entry)
+    await add_room(hass)
+    engine = engine_of(hass)
+    programs = programs_by_season(
+        {
+            "autumn": [
+                program("Off", ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], ("00:00", None))
+            ]
+        }
+    )
+    await engine.async_update_room(CLIMATE, programs=programs)
+    off = {**boiler_state, "preset_mode": "none"}
+    climate(hass, off, HVACMode.OFF)
+    set_temperature.clear()
+    set_preset.clear()
+    set_mode.clear()
+
+    await engine.async_set_away(True)
+    assert set_preset[-1].data["preset_mode"] == "away"
+    assert set_mode[-1].data["hvac_mode"] == HVACMode.OFF
+    assert not set_temperature
+
+    climate(hass, {**off, "preset_mode": "away"}, HVACMode.OFF)
+    await hass.async_block_till_done()
+    await engine.async_set_away(False)
+    assert set_preset[-1].data["preset_mode"] == "none"
+    assert not set_temperature
 
 
 async def test_away_turns_off_at_the_return_time(

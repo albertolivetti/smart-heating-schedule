@@ -45,10 +45,11 @@ class PresetTarget:
     """Switch the thermostat to a preset, e.g. "away".
 
     ``fallback`` is the temperature used when the thermostat has no such preset.
+    A ``None`` fallback means heating off: the preset is only shown.
     """
 
     preset: str
-    fallback: float
+    fallback: float | None
 
 
 # A temperature, None for heating off, or a preset.
@@ -125,6 +126,22 @@ def _preset_calls(state: State, preset: str) -> list[tuple[str, dict[str, object
     return calls
 
 
+def _off_call(entity_id: str) -> tuple[str, dict[str, object]]:
+    return (SERVICE_SET_HVAC_MODE, {ATTR_ENTITY_ID: entity_id, ATTR_HVAC_MODE: HVACMode.OFF})
+
+
+def _off_preset_calls(state: State, preset: str) -> list[tuple[str, dict[str, object]]]:
+    """Show a preset on a thermostat that stays off."""
+    entity_id = state.entity_id
+    if state.attributes.get(ATTR_PRESET_MODE) != preset:
+        # Off is sent last: on some devices picking a preset starts heating.
+        return [
+            (SERVICE_SET_PRESET_MODE, {ATTR_ENTITY_ID: entity_id, ATTR_PRESET_MODE: preset}),
+            _off_call(entity_id),
+        ]
+    return [] if state.state == HVACMode.OFF else [_off_call(entity_id)]
+
+
 def _service_calls(state: State, target: Target, unit: str) -> list[tuple[str, dict[str, object]]]:
     """Return the climate service calls that make an entity follow a target.
 
@@ -141,18 +158,27 @@ def _service_calls(state: State, target: Target, unit: str) -> list[tuple[str, d
     min_temp, max_temp, step = temperature_limits(state, unit)
 
     if isinstance(target, PresetTarget):
-        if _has_preset(state, target.preset):
+        if target.fallback is None and HVACMode.OFF in modes and _has_preset(state, target.preset):
+            return _off_preset_calls(state, target.preset)
+        if target.fallback is not None and _has_preset(state, target.preset):
             return _preset_calls(state, target.preset)
         target = target.fallback
     temperature = target
 
     if temperature is None:
         if HVACMode.OFF in modes:
-            if state.state == HVACMode.OFF:
-                return []
-            return [
-                (SERVICE_SET_HVAC_MODE, {ATTR_ENTITY_ID: entity_id, ATTR_HVAC_MODE: HVACMode.OFF})
-            ]
+            calls = []
+            if state.state != HVACMode.OFF:
+                calls.append(_off_call(entity_id))
+            # An off block after Away must not keep showing "away".
+            if (
+                attrs.get(ATTR_PRESET_MODE) == AWAY_PRESET
+                and (reset := _reset_preset(state)) is not None
+            ):
+                calls.append(
+                    (SERVICE_SET_PRESET_MODE, {ATTR_ENTITY_ID: entity_id, ATTR_PRESET_MODE: reset})
+                )
+            return calls
         temperature = min_temp
 
     temperature = min(max(temperature, min_temp), max_temp)
