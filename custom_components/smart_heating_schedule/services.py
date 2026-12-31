@@ -14,10 +14,12 @@ from homeassistant.core import (
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.service import async_extract_entity_ids
+from homeassistant.util import dt as dt_util
 import voluptuous as vol
 
 from .const import (
     DOMAIN,
+    SERVICE_FORCE_TEMPERATURE,
     SERVICE_GET_SCHEDULE,
     SERVICE_RESUME_SCHEDULE,
     SERVICE_SET_SCHEDULE,
@@ -32,6 +34,17 @@ SET_SCHEDULE_SCHEMA = vol.Schema(
         vol.Optional("enabled"): cv.boolean,
         vol.Optional("programs"): dict,
     }
+)
+FORCE_SCHEMA = vol.All(
+    cv.make_entity_service_schema(
+        {
+            vol.Exclusive("temperature", "target"): vol.Coerce(float),
+            vol.Exclusive("heating_off", "target"): True,
+            vol.Exclusive("duration", "end"): cv.positive_time_period,
+            vol.Exclusive("until", "end"): cv.datetime,
+        }
+    ),
+    cv.has_at_least_one_key("temperature", "heating_off"),
 )
 
 
@@ -51,6 +64,14 @@ def async_setup_services(hass: HomeAssistant) -> None:
         engine = get_engine(hass)
         for entity_id in await async_extract_entity_ids(call):
             await engine.async_resume(entity_id)
+
+    async def force_temperature(call: ServiceCall) -> None:
+        engine = get_engine(hass)
+        until = call.data.get("until")
+        if duration := call.data.get("duration"):
+            until = dt_util.utcnow() + duration
+        for entity_id in await async_extract_entity_ids(call):
+            await engine.async_force(entity_id, call.data.get("temperature"), until)
 
     async def get_schedule(call: ServiceCall) -> ServiceResponse:
         engine = get_engine(hass)
@@ -94,6 +115,9 @@ def async_setup_services(hass: HomeAssistant) -> None:
             ) from err
 
     hass.services.async_register(DOMAIN, SERVICE_RESUME_SCHEDULE, resume_schedule)
+    hass.services.async_register(
+        DOMAIN, SERVICE_FORCE_TEMPERATURE, force_temperature, schema=FORCE_SCHEMA
+    )
     hass.services.async_register(
         DOMAIN,
         SERVICE_GET_SCHEDULE,

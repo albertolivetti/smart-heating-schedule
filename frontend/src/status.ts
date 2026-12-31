@@ -18,16 +18,16 @@ export const roomStatusText = (
   if (!room.enabled) return { text: localize("status.disabled"), error: false };
   if (status.last_error) return { text: localize("status.error", { error: status.last_error }), error: true };
   if (status.pending) return { text: localize("status.pending"), error: false };
+  const target = status.forced ? status.forced_temperature : status.temperature;
+  const end = status.forced ? status.forced_until : status.end;
   const temperature =
-    status.temperature === null
-      ? null
-      : formatTemperature(status.temperature, options.unit, options.step, false, options.language);
-  if (!status.end) {
+    target === null ? null : formatTemperature(target, options.unit, options.step, false, options.language);
+  if (!end) {
     return temperature === null
       ? { text: localize("status.constant_off"), error: false }
       : { text: localize("status.constant", { temperature }), error: false };
   }
-  const time = formatIsoTime(status.end, options.h12, options.timeZone);
+  const time = formatIsoTime(end, options.h12, options.timeZone);
   return temperature === null
     ? { text: localize("status.off_until", { time }), error: false }
     : { text: localize("status.until", { temperature, time }), error: false };

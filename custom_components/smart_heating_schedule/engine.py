@@ -70,6 +70,7 @@ class Reason(StrEnum):
     EDIT = "edit"
     RETRY = "retry"
     FORCE = "force"
+    EXPIRED = "expired"
 
 
 class ScheduleEngine:
@@ -93,6 +94,7 @@ class ScheduleEngine:
         self._started = False
         self._timers: dict[str, CALLBACK_TYPE] = {}
         self._retries: dict[str, CALLBACK_TYPE] = {}
+        self._expiries: dict[str, CALLBACK_TYPE] = {}
         self._locks: dict[str, asyncio.Lock] = {}
         self._unsubs: list[CALLBACK_TYPE] = []
         self._climate_unsub: CALLBACK_TYPE | None = None
@@ -108,6 +110,13 @@ class ScheduleEngine:
         self._track_climate_entities()
         for entity_id in self.store.rooms:
             self._update_segment(entity_id, dt_util.now())
+        # A forced temperature that ran out while we were stopped is dropped:
+        # the startup evaluation then applies the schedule again.
+        for entity_id in list(self.store.forced):
+            if entity_id in self.store.rooms and self._forced(entity_id):
+                self._arm_expiry(entity_id)
+            else:
+                self._end_forcing(entity_id)
         self._unsubs.append(async_at_started(self.hass, self._async_at_started))
 
     async def _async_at_started(self, _hass: HomeAssistant) -> None:
@@ -126,11 +135,13 @@ class ScheduleEngine:
             *self._unsubs,
             *self._timers.values(),
             *self._retries.values(),
+            *self._expiries.values(),
         ):
             unsub()
         self._unsubs.clear()
         self._timers.clear()
         self._retries.clear()
+        self._expiries.clear()
         if self._climate_unsub:
             self._climate_unsub()
             self._climate_unsub = None
@@ -162,8 +173,12 @@ class ScheduleEngine:
             return
         self.store.away = away
         self.store.async_schedule_runtime_save()
+        if away:
+            # Leaving home cancels temperatures forced before.
+            for entity_id in list(self.store.forced):
+                self._end_forcing(entity_id)
         if source is not None and (segment := self.segments.get(source)) is not None:
-            key, _ = self._target(segment)
+            key, _ = self._target(source, segment)
             mode = "away" if away else "schedule"
             self._remember(source, {"key": key, "mode": mode, "temperature": segment.temperature})
         await asyncio.gather(
@@ -171,14 +186,71 @@ class ScheduleEngine:
         )
         self._notify()
 
-    def _target(self, segment: Segment) -> tuple[str, Target]:
+    def _target(self, entity_id: str, segment: Segment) -> tuple[str, Target]:
         """Return the target key and what to send for a segment."""
+        if forced := self._forced(entity_id):
+            return f"forced|{forced['temperature']}|{forced['until']}", forced["temperature"]
         if self.away:
             # Away never turns heating on where the schedule has it off.
             if segment.temperature is None:
                 return "away|off", None
             return f"away|{self.away_temperature}", PresetTarget(AWAY_PRESET, self.away_temperature)
         return f"schedule|{segment.key}", segment.temperature
+
+    # ------------------------------------------------------------------
+    # Forced temperature
+
+    def _forced(self, entity_id: str) -> dict[str, Any] | None:
+        """Return the forced temperature of a room while it lasts."""
+        forced = self.store.forced.get(entity_id)
+        if forced is None:
+            return None
+        until = dt_util.parse_datetime(forced["until"])
+        return forced if until and until > dt_util.utcnow() else None
+
+    async def async_force(
+        self, entity_id: str, temperature: float | None, until: datetime | None = None
+    ) -> None:
+        """Hold a temperature (None: heating off) until a time.
+
+        It wins over the schedule and over Away. Without ``until`` it lasts
+        until the current block ends.
+        """
+        room = self._require_room(entity_id)
+        if not room.enabled:
+            raise _service_error("force_disabled", entity_id)
+        if until is None:
+            segment = self.segments.get(entity_id)
+            if segment is None or segment.end is None:
+                raise _service_error("force_no_end", entity_id)
+            until = segment.end
+        until = dt_util.as_utc(until)
+        if until <= dt_util.utcnow():
+            raise _service_error("force_past", entity_id)
+        self.store.forced[entity_id] = {"temperature": temperature, "until": until.isoformat()}
+        self.store.async_schedule_runtime_save()
+        self._arm_expiry(entity_id)
+        await self.async_evaluate(entity_id, Reason.FORCE)
+
+    def _arm_expiry(self, entity_id: str) -> None:
+        if unsub := self._expiries.pop(entity_id, None):
+            unsub()
+        until = dt_util.parse_datetime(self.store.forced[entity_id]["until"])
+
+        @callback
+        def _expired(_now: datetime) -> None:
+            self._expiries.pop(entity_id, None)
+            self._end_forcing(entity_id)
+            self.hass.async_create_task(self.async_evaluate(entity_id, Reason.EXPIRED))
+
+        self._expiries[entity_id] = async_track_point_in_time(self.hass, _expired, until)
+
+    def _end_forcing(self, entity_id: str) -> None:
+        """Forget the forced temperature of a room; nothing is sent."""
+        if unsub := self._expiries.pop(entity_id, None):
+            unsub()
+        if self.store.forced.pop(entity_id, None) is not None:
+            self.store.async_schedule_runtime_save()
 
     # ------------------------------------------------------------------
     # Evaluating and applying
@@ -255,8 +327,8 @@ class ScheduleEngine:
 
     async def _async_apply(self, room: RoomSchedule, segment: Segment, reason: Reason) -> None:
         entity_id = room.entity_id
-        key, wanted = self._target(segment)
-        mode = "away" if self.away else "schedule"
+        key, wanted = self._target(entity_id, segment)
+        mode = "forced" if self._forced(entity_id) else "away" if self.away else "schedule"
         target = {"key": key, "mode": mode, "temperature": segment.temperature}
         last = self.store.last_applied.get(entity_id)
         if reason is not Reason.FORCE and last:
@@ -342,6 +414,9 @@ class ScheduleEngine:
                 before != after
                 and AWAY_PRESET in (before, after)
                 and (after == AWAY_PRESET) != self.away
+                # A forced temperature leaves the away preset while Away
+                # stays on: that is our own command, not the user's.
+                and not (after != AWAY_PRESET and self._forced(entity_id))
             ):
                 self.hass.async_create_task(self.async_set_away(after == AWAY_PRESET, entity_id))
                 return
@@ -368,7 +443,7 @@ class ScheduleEngine:
         segment = self.segments.get(entity_id)
         if segment is None:
             return False
-        key, wanted = self._target(segment)
+        key, wanted = self._target(entity_id, segment)
         last = self.store.last_applied.get(entity_id)
         state = self.hass.states.get(entity_id)
         sent_at = self._sent_at.get(entity_id)
@@ -408,6 +483,7 @@ class ScheduleEngine:
         """Stop scheduling a climate entity and forget its schedule."""
         self._require_room(entity_id)
         del self.store.rooms[entity_id]
+        self._end_forcing(entity_id)
         for timers in (self._timers, self._retries):
             if unsub := timers.pop(entity_id, None):
                 unsub()
@@ -443,6 +519,8 @@ class ScheduleEngine:
         was_enabled = room.enabled
         if enabled is not None:
             room.enabled = enabled
+            if not enabled:
+                self._end_forcing(entity_id)
         if programs is not None:
             room.programs = {**room.programs, **programs}
         self.store.async_schedule_save()
@@ -479,8 +557,9 @@ class ScheduleEngine:
             )
 
     async def async_resume(self, entity_id: str) -> None:
-        """Re-apply the current block now, overriding manual changes."""
+        """Re-apply the current block now, ending manual and forced changes."""
         self._require_room(entity_id)
+        self._end_forcing(entity_id)
         await self.async_evaluate(entity_id, Reason.FORCE)
 
     # ------------------------------------------------------------------
@@ -534,6 +613,8 @@ class ScheduleEngine:
         self.store.rooms[new] = room
         if last := self.store.last_applied.pop(old, None):
             self.store.last_applied[new] = last
+        if forced := self.store.forced.pop(old, None):
+            self.store.forced[new] = forced
         self.store.async_schedule_save()
         self.store.async_schedule_runtime_save()
         # Entities and listeners are keyed on the entity id: start over.
@@ -565,7 +646,11 @@ class ScheduleEngine:
         segment = self.segments.get(entity_id)
         room = self.store.rooms.get(entity_id)
         plan = self.plan(room, dt_util.now().date()) if room else None
+        forced = self._forced(entity_id) if segment else None
         return {
+            "forced": forced is not None,
+            "forced_temperature": forced["temperature"] if forced else None,
+            "forced_until": forced["until"] if forced else None,
             "season": plan.season.id if plan and plan.season else None,
             "program": plan.program.id if plan and plan.program else None,
             "away": self.away,
@@ -598,6 +683,14 @@ class ScheduleEngine:
     @callback
     def _notify(self) -> None:
         async_dispatcher_send(self.hass, SIGNAL_UPDATED)
+
+
+def _service_error(key: str, entity_id: str) -> ServiceValidationError:
+    return ServiceValidationError(
+        translation_domain=DOMAIN,
+        translation_key=key,
+        translation_placeholders={"entity_id": entity_id},
+    )
 
 
 class RoomNotFoundError(ServiceValidationError):

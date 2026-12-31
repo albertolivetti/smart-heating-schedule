@@ -116,6 +116,8 @@ export const en = {
     error: "Could not update the thermostat: {error}",
   },
   room: {
+    forced: "Forced temperature",
+    forced_until: "Until {time}, then the schedule resumes.",
     overridden: "Manual change",
     overridden_until: "It lasts until the next block, at {time}: then the schedule takes over again.",
     overridden_hint: "It lasts until the next block: then the schedule takes over again.",

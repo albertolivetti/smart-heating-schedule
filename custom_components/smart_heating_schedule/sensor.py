@@ -16,6 +16,7 @@ from .const import (
     ATTR_BLOCK_END,
     ATTR_BLOCK_NAME,
     ATTR_BLOCK_START,
+    ATTR_FORCED_UNTIL,
     ATTR_HEATING_OFF,
     ATTR_LAST_ERROR,
     ATTR_NEXT_BLOCK_NAME,
@@ -95,8 +96,12 @@ class ScheduledTemperatureSensor(RoomEntity, SensorEntity):
 
     @property
     def native_value(self) -> float | None:
-        """Return the scheduled temperature; unknown while heating is off."""
-        return self.engine.room_status(self.climate_entity_id)["temperature"]
+        """Return the temperature asked for now; unknown while heating is off."""
+        return self._requested(self.engine.room_status(self.climate_entity_id))
+
+    @staticmethod
+    def _requested(status: dict[str, Any]) -> float | None:
+        return status["forced_temperature"] if status["forced"] else status["temperature"]
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
@@ -111,7 +116,8 @@ class ScheduledTemperatureSensor(RoomEntity, SensorEntity):
             ATTR_BLOCK_END: status["end"],
             ATTR_NEXT_TEMPERATURE: status["next_temperature"],
             ATTR_NEXT_BLOCK_NAME: status["next_name"],
-            ATTR_HEATING_OFF: status["temperature"] is None,
+            ATTR_HEATING_OFF: self._requested(status) is None,
+            ATTR_FORCED_UNTIL: status["forced_until"],
             ATTR_PENDING: status["pending"],
             ATTR_OVERRIDDEN: status["overridden"],
             ATTR_LAST_ERROR: status["last_error"],

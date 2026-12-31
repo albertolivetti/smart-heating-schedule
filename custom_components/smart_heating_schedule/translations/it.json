@@ -52,6 +52,15 @@
     },
     "invalid_schedule": {
       "message": "Programmazione non valida: {error}"
+    },
+    "force_disabled": {
+      "message": "La programmazione di {entity_id} è disattivata."
+    },
+    "force_no_end": {
+      "message": "Non c'è una fascia successiva per {entity_id}: indica una durata o un orario di fine."
+    },
+    "force_past": {
+      "message": "L'orario di fine per {entity_id} è già passato."
     }
   },
   "issues": {
@@ -112,6 +121,28 @@
         "programs": {
           "name": "Programmi",
           "description": "Programmi per id di stagione. Ogni programma ha un id, un nome, i giorni (mon … sun) e le fasce orarie."
+        }
+      }
+    },
+    "force_temperature": {
+      "name": "Forza temperatura",
+      "description": "Tiene una temperatura, o spento, fino a un orario. Vale più del programma e di Fuori casa. Riprendi programma la annulla.",
+      "fields": {
+        "temperature": {
+          "name": "Temperatura",
+          "description": "La temperatura da tenere. Indica questa oppure Spento."
+        },
+        "heating_off": {
+          "name": "Spento",
+          "description": "Tiene il riscaldamento spento."
+        },
+        "duration": {
+          "name": "Durata",
+          "description": "Per quanto tempo. Senza durata né fine, fino alla fascia successiva."
+        },
+        "until": {
+          "name": "Fino a",
+          "description": "Data e ora di fine."
         }
       }
     }

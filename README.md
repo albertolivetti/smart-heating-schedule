@@ -20,6 +20,8 @@ Il pannello nella barra laterale permette di:
 - tenere la caldaia **spenta fuori stagione** e nei giorni senza programma. Di default l'estate non ha programmi.
 - attivare **Fuori casa**: il termostato passa al suo preset *Fuori casa* (`away`). Se non ha quel preset, usa una temperatura fissa configurabile, 15 °C di default. Fuori casa è sincronizzato col termostato: se scegli *Fuori casa* dalla card di Home Assistant si attiva anche qui, e se lo lasci (per esempio con *Comfort*) si disattiva. La tua scelta resta valida fino alla fascia successiva.
 
+Una **forzatura** (azione `force_temperature`) vale più del programma e di Fuori casa fino alla scadenza, anche dopo un riavvio. La annullano **Annulla** nel pannello, l'azione *Riprendi programma*, l'attivazione di Fuori casa e la disattivazione della programmazione.
+
 ## Come comanda il termostato
 
 | Situazione | Comando |
@@ -65,7 +67,7 @@ I temi possono cambiarli con le variabili CSS `--shs-color-cold`, `--shs-color-c
 | `switch.cronotermostato_away` | Fuori casa |
 | `sensor.cronotermostato_active_season` | Stagione di oggi (sconosciuta fuori stagione) |
 | `switch.<termostato>_schedule` | Attiva o disattiva la programmazione |
-| `sensor.<termostato>_scheduled_temperature` | Temperatura richiesta ora. Attributi: `season`, `program`, `away`, `block_name`, `block_start`, `block_end`, `next_temperature`, `next_block_name`, `heating_off`, `overridden`, `pending`, `last_error` |
+| `sensor.<termostato>_scheduled_temperature` | Temperatura richiesta ora. Attributi: `season`, `program`, `away`, `block_name`, `block_start`, `block_end`, `next_temperature`, `next_block_name`, `heating_off`, `forced_until`, `overridden`, `pending`, `last_error` |
 
 ## Azioni
 
@@ -74,6 +76,15 @@ I temi possono cambiarli con le variabili CSS `--shs-color-cold`, `--shs-color-c
 action: smart_heating_schedule.resume_schedule
 target:
   entity_id: climate.riscaldamento
+
+# Tiene 22 °C per 3 ore, anche se nel frattempo cambia fascia
+action: smart_heating_schedule.force_temperature
+target:
+  entity_id: climate.riscaldamento
+data:
+  temperature: 22
+  duration: { hours: 3 }   # oppure until: "2027-01-02 07:00:00"; senza, fino alla fascia successiva
+# per tenere spento: heating_off: true al posto di temperature
 
 # Legge stagioni e programmi
 action: smart_heating_schedule.get_schedule

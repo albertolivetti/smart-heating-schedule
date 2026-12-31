@@ -10,6 +10,7 @@ from freezegun.api import FrozenDateTimeFactory
 from homeassistant.components.climate import HVACMode
 from homeassistant.const import STATE_UNAVAILABLE
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import entity_registry as er, issue_registry as ir
 from homeassistant.util.unit_system import US_CUSTOMARY_SYSTEM
 import pytest
@@ -693,3 +694,133 @@ async def test_block_name_is_validated(
     programs = programs_by_season({"autumn": [program("Week", ["mon"], ("00:00", 17, "  "))]})
     await engine.async_update_room(CLIMATE, programs=programs)
     assert engine.store.rooms[CLIMATE].programs["autumn"][0].blocks[0].name is None
+
+
+def engine_of(hass: HomeAssistant):
+    return hass.config_entries.async_entries(DOMAIN)[0].runtime_data
+
+
+async def force(hass: HomeAssistant, **data: Any) -> None:
+    await hass.services.async_call(
+        DOMAIN, "force_temperature", {"entity_id": CLIMATE, **data}, blocking=True
+    )
+    await hass.async_block_till_done()
+
+
+async def test_forced_temperature_survives_blocks_and_expires(
+    hass: HomeAssistant,
+    config_entry: MockConfigEntry,
+    calls,
+    heat_state,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    set_temperature = calls[0]
+    climate(hass, heat_state)
+    await setup_integration(hass, config_entry)
+    await add_room(hass)
+    end = engine_of(hass).segments[CLIMATE].end
+    assert end is not None
+    set_temperature.clear()
+
+    until = end + timedelta(hours=1)
+    await force(hass, temperature=23, until=until)
+    assert [call.data["temperature"] for call in set_temperature] == [23]
+    assert float(hass.states.get(SENSOR).state) == 23
+    climate(hass, {**heat_state, "temperature": 23})
+    await hass.async_block_till_done()
+
+    # The next block starts: nothing is sent.
+    await move_to(hass, freezer, end + timedelta(seconds=1))
+    assert len(set_temperature) == 1
+
+    await move_to(hass, freezer, until + timedelta(seconds=1))
+    assert len(set_temperature) == 2
+    assert set_temperature[-1].data["temperature"] != 23
+    assert engine_of(hass).store.forced == {}
+
+
+async def test_forced_without_end_lasts_until_next_block(
+    hass: HomeAssistant, config_entry: MockConfigEntry, calls, heat_state
+) -> None:
+    climate(hass, heat_state)
+    await setup_integration(hass, config_entry)
+    await add_room(hass)
+    end = engine_of(hass).segments[CLIMATE].end
+
+    await force(hass, temperature=23)
+
+    assert datetime.fromisoformat(engine_of(hass).room_status(CLIMATE)["forced_until"]) == end
+
+
+async def test_forced_off_and_resume(
+    hass: HomeAssistant, config_entry: MockConfigEntry, calls, heat_state
+) -> None:
+    set_temperature, set_hvac_mode, _ = calls
+    climate(hass, heat_state)
+    await setup_integration(hass, config_entry)
+    await add_room(hass)
+
+    await force(hass, heating_off=True, duration={"hours": 2})
+    assert set_hvac_mode[-1].data["hvac_mode"] == HVACMode.OFF
+
+    climate(hass, heat_state, HVACMode.OFF)
+    await hass.async_block_till_done()
+    set_temperature.clear()
+    await engine_of(hass).async_resume(CLIMATE)
+    assert engine_of(hass).store.forced == {}
+    assert set_temperature
+
+
+async def test_forced_wins_over_away_and_away_cancels_it(
+    hass: HomeAssistant, config_entry: MockConfigEntry, calls, boiler_state
+) -> None:
+    set_temperature = calls[0]
+    away = {**boiler_state, "preset_mode": "away", "temperature": 16}
+    climate(hass, boiler_state)
+    await setup_integration(hass, config_entry)
+    await add_room(hass)
+    engine = engine_of(hass)
+    await engine.async_set_away(True)
+    climate(hass, away)
+    await hass.async_block_till_done()
+
+    await force(hass, temperature=23, duration={"hours": 2})
+    assert set_temperature[-1].data["temperature"] == 23
+    # Our command leaves the away preset: Away stays on.
+    climate(hass, {**boiler_state, "preset_mode": "none", "temperature": 23})
+    await hass.async_block_till_done()
+    assert engine.away
+
+    # Picking the away preset on the thermostat ends the forced temperature.
+    await engine.async_set_away(False)
+    await force(hass, temperature=23, duration={"hours": 2})
+    await engine.async_set_away(True)
+    assert engine.store.forced == {}
+
+
+async def test_forced_temperature_survives_reload(
+    hass: HomeAssistant, config_entry: MockConfigEntry, calls, heat_state
+) -> None:
+    set_temperature = calls[0]
+    climate(hass, heat_state)
+    await setup_integration(hass, config_entry)
+    await add_room(hass)
+    await force(hass, temperature=23, duration={"hours": 2})
+    set_temperature.clear()
+
+    await hass.config_entries.async_reload(config_entry.entry_id)
+    await hass.async_block_till_done()
+
+    assert engine_of(hass).room_status(CLIMATE)["forced_temperature"] == 23
+    assert not set_temperature
+
+
+async def test_forced_rejects_past_end(
+    hass: HomeAssistant, config_entry: MockConfigEntry, calls, heat_state
+) -> None:
+    climate(hass, heat_state)
+    await setup_integration(hass, config_entry)
+    await add_room(hass)
+
+    with pytest.raises(ServiceValidationError):
+        await force(hass, temperature=23, until=datetime(2026, 1, 1, tzinfo=TZ))

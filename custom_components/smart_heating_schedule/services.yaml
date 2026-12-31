@@ -3,6 +3,30 @@ resume_schedule:
     entity:
       domain: climate
 
+force_temperature:
+  target:
+    entity:
+      domain: climate
+  fields:
+    temperature:
+      selector:
+        number:
+          min: 5
+          max: 86
+          step: 0.5
+          mode: box
+    heating_off:
+      selector:
+        constant:
+          value: true
+          label: ""
+    duration:
+      selector:
+        duration:
+    until:
+      selector:
+        datetime:
+
 get_schedule:
   fields:
     entity_id:

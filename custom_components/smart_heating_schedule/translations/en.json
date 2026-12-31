@@ -52,6 +52,15 @@
     },
     "invalid_schedule": {
       "message": "Invalid schedule: {error}"
+    },
+    "force_disabled": {
+      "message": "{entity_id} has its schedule turned off."
+    },
+    "force_no_end": {
+      "message": "There is no next block for {entity_id}: give a duration or an end time."
+    },
+    "force_past": {
+      "message": "The end time for {entity_id} is in the past."
     }
   },
   "issues": {
@@ -112,6 +121,28 @@
         "programs": {
           "name": "Programs",
           "description": "Programs keyed by season id. Each program has an id, a name, its weekdays (mon to sun) and its time blocks."
+        }
+      }
+    },
+    "force_temperature": {
+      "name": "Force temperature",
+      "description": "Holds a temperature, or heating off, until a time. It wins over the schedule and over Away. Resume schedule cancels it.",
+      "fields": {
+        "temperature": {
+          "name": "Temperature",
+          "description": "The temperature to hold. Give this or Heating off."
+        },
+        "heating_off": {
+          "name": "Heating off",
+          "description": "Keep the heating off instead."
+        },
+        "duration": {
+          "name": "Duration",
+          "description": "How long. Without duration or end time, until the next block."
+        },
+        "until": {
+          "name": "Until",
+          "description": "End date and time."
         }
       }
     }

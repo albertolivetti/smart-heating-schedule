@@ -117,6 +117,8 @@ export const it: Strings = {
     error: "Impossibile aggiornare il termostato: {error}",
   },
   room: {
+    forced: "Temperatura forzata",
+    forced_until: "Fino alle {time}, poi il programma riprende.",
     overridden: "Modifica manuale",
     overridden_until: "Vale fino al prossimo cambio di fascia, alle {time}: poi il programma riprende.",
     overridden_hint: "Vale fino al prossimo cambio di fascia: poi il programma riprende.",

@@ -40,6 +40,10 @@ export interface RoomStatus {
   pending: boolean;
   /** The thermostat was changed by hand and no longer follows the current block. */
   overridden: boolean;
+  /** A temperature held until `forced_until`, winning over the schedule. */
+  forced: boolean;
+  forced_temperature: number | null;
+  forced_until: string | null;
   last_error: string | null;
 }
 

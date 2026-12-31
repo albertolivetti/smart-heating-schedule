@@ -27,6 +27,9 @@
     "resume_schedule": {
       "service": "mdi:calendar-sync"
     },
+    "force_temperature": {
+      "service": "mdi:thermometer-alert"
+    },
     "get_schedule": {
       "service": "mdi:calendar-search"
     },

@@ -10,7 +10,8 @@ import type { HomeAssistant } from "../types";
 
 /**
  * Shown when a thermostat was changed by hand: an orange banner that says
- * what changed and sets the thermostat back to the schedule.
+ * what changed and sets the thermostat back to the schedule. It does the
+ * same for a forced temperature, which it cancels.
  */
 @safeCustomElement("shs-resume-row")
 export class ResumeRow extends LitElement {
@@ -19,6 +20,8 @@ export class ResumeRow extends LitElement {
   @property({ attribute: false }) localize!: Localize;
   /** When the next block starts ("23:00"), or empty when there is none in view. */
   @property() until = "";
+  /** The thermostat holds a forced temperature, until `until`. */
+  @property({ type: Boolean }) forced = false;
 
   @state() private _busy = false;
 
@@ -38,17 +41,19 @@ export class ResumeRow extends LitElement {
       <div class="text" role="status">
         <strong
           ><ha-svg-icon class="hand" .path=${mdiHandBackRightOutline}></ha-svg-icon>${this.localize(
-            "room.overridden",
+            this.forced ? "room.forced" : "room.overridden",
           )}</strong
         >
         <span class="detail"
-          >${this.until
-            ? this.localize("room.overridden_until", { time: this.until })
-            : this.localize("room.overridden_hint")}</span
+          >${this.forced
+            ? this.localize("room.forced_until", { time: this.until })
+            : this.until
+              ? this.localize("room.overridden_until", { time: this.until })
+              : this.localize("room.overridden_hint")}</span
         >
       </div>
       <button class="resume" ?disabled=${this._busy} @click=${this._resume}>
-        <ha-svg-icon .path=${mdiCalendarSync}></ha-svg-icon>${this.localize("room.resume")}
+        <ha-svg-icon .path=${mdiCalendarSync}></ha-svg-icon>${this.localize(this.forced ? "common.cancel" : "room.resume")}
       </button>
     `;
   }

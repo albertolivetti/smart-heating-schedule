@@ -490,10 +490,11 @@ export class MainView extends LitElement {
               ? this.localize("now.off")
               : formatTemperature(status.next_temperature, unit, 0.5, false, language),
           )}`;
+    const requested = status.forced ? status.forced_temperature : status.temperature;
     const temperature =
-      status.temperature === null
+      requested === null
         ? this.localize("now.off")
-        : formatTemperature(status.temperature, unit, 0.5, false, language);
+        : formatTemperature(requested, unit, 0.5, false, language);
     const awayText =
       this.hass.states[room.entity_id]?.attributes.preset_modes?.includes("away")
         ? this.localize("away.preset")
@@ -501,7 +502,8 @@ export class MainView extends LitElement {
             temperature: formatTemperature(this.state.away_temperature, unit, limits.step, false, language),
           });
 
-    const overridden = room.enabled && status.overridden && !this.state.away;
+    const forced = room.enabled && status.forced;
+    const overridden = room.enabled && status.overridden && !this.state.away && !forced;
     return html`<ha-card class="now ${overridden ? "overridden" : ""}">
       <div class="section-header">
         <h2>${this.localize("now.title")}</h2>
@@ -514,7 +516,16 @@ export class MainView extends LitElement {
             .until=${at(status.end) ?? ""}
           ></shs-resume-row>`
         : nothing}
-      ${this.state.away
+      ${forced
+        ? html`<shs-resume-row
+            forced
+            .hass=${this.hass}
+            .entityId=${room.entity_id}
+            .localize=${this.localize}
+            .until=${at(status.forced_until) ?? ""}
+          ></shs-resume-row>`
+        : nothing}
+      ${this.state.away && !forced
         ? html`<div class="away-banner">
             <strong>${this.localize("away.active")}</strong>
             <span class="small">${awayText}</span>
