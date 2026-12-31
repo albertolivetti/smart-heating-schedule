@@ -9,6 +9,10 @@ export const MAX_BLOCK_NAME = 30;
 export const DAY = 24 * 60;
 export const WEEKDAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] as const;
 
+/** The weekday whose program runs: a free day follows Sunday's. `weekday` is 0 for Monday. */
+export const scheduleDay = (weekday: number, free: boolean): (typeof WEEKDAYS)[number] =>
+  free ? "sun" : WEEKDAYS[weekday];
+
 export interface Segment {
   start: number;
   end: number;

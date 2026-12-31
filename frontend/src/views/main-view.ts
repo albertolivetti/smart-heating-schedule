@@ -13,10 +13,11 @@ import "../components/resume-row";
 import "../components/season-bar";
 import "../dialogs/entity-picker-dialog";
 import "../dialogs/season-dialog";
+import { isDayOff } from "../days";
 import { firstWeekday, formatIsoTime, uses12h, weekdayName, zonedTime } from "../format";
 import { canTurnOff, entityName, fireEvent, safeCustomElement, showToast } from "../ha";
 import type { Localize } from "../localize";
-import { orderedDays, WEEKDAYS } from "../schedule";
+import { orderedDays, scheduleDay, WEEKDAYS } from "../schedule";
 import {
   dayOfYear,
   formatMonthDay,
@@ -662,6 +663,8 @@ export class MainView extends LitElement {
     const now = zonedTime(new Date(), this.hass.config.time_zone);
     const today = todayMonthDay(this.hass.config.time_zone);
     const seasonIsToday = seasonContains(season, today);
+    const date = new Date().toLocaleDateString("sv-SE", { timeZone: this.hass.config.time_zone });
+    const weekday = scheduleDay(now.weekday, this.state.holiday || isDayOff(this.state.days_off, date));
     const dayName = (day: string) => weekdayName(language, WEEKDAYS.indexOf(day as (typeof WEEKDAYS)[number]));
 
     return html`
@@ -710,7 +713,7 @@ export class MainView extends LitElement {
           .language=${language}
           .h12=${uses12h(this.hass)}
           .readOnly=${this._readOnly}
-          .now=${seasonIsToday && program.days.includes(WEEKDAYS[now.weekday]) ? now.minutes : null}
+          .now=${seasonIsToday && program.days.includes(weekday) ? now.minutes : null}
           .localize=${this.localize}
           @day-toggled=${(ev: CustomEvent) => this._toggleDay(season.id, programs, program.id, ev.detail.day)}
           @blocks-changed=${(ev: CustomEvent) =>

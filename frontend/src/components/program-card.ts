@@ -54,11 +54,15 @@ export class ProgramCard extends LitElement {
 
   protected render() {
     const name = this.program.name;
+    // Only the program that runs today gets the "now" line.
+    const active = this.now !== null;
     return html`
-      <ha-card>
+      <ha-card class=${active ? "active" : ""}>
         <div class="header">
           <div class="title">
-            <h3>${name}</h3>
+            <h3>
+              ${name}${active ? html`<span class="badge">${this.localize("programs.active")}</span>` : nothing}
+            </h3>
             <span class="secondary">${this._daysLabel()}</span>
           </div>
           ${this.readOnly
@@ -129,6 +133,20 @@ export class ProgramCard extends LitElement {
         flex-direction: column;
         gap: 12px;
         padding: 12px 16px 14px;
+      }
+      ha-card.active {
+        border: 2px solid var(--primary-color);
+      }
+      .badge {
+        background: var(--primary-color);
+        border-radius: 10px;
+        color: var(--text-primary-color);
+        display: inline-block;
+        font-size: 12px;
+        font-weight: 500;
+        margin-left: 8px;
+        padding: 2px 8px;
+        vertical-align: middle;
       }
       .header {
         align-items: center;

@@ -26,7 +26,7 @@ Per **accendere per qualche ora** ci sono i pulsanti **1 h – 4 h** nel pannell
 
 Con **Fuori casa** attivo puoi indicare il **rientro** (nel pannello o con l'azione `away_until`): a quell'ora Fuori casa si disattiva da solo.
 
-Nei **giorni liberi** scelti nel pannello (anche con il pulsante *Oggi sono a casa*) si usa il programma della domenica.
+Nei **giorni liberi** scelti toccandoli sul calendario del pannello (o con il pulsante *Oggi sono a casa*) si usa il programma della domenica.
 
 Nei **festivi** dal lunedì al venerdì si usa il programma della domenica, se nelle opzioni indichi un sensore *Giorno lavorativo* (Workday).
 

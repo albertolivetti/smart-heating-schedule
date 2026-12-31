@@ -1,8 +1,9 @@
-import { mdiCalendarRemove, mdiDelete } from "@mdi/js";
-import { css, html, LitElement, nothing } from "lit";
+import { mdiCalendarRemove, mdiChevronLeft, mdiChevronRight } from "@mdi/js";
+import { css, html, LitElement } from "lit";
 import { property, state } from "lit/decorators.js";
 
 import { addDaysOff, removeDaysOff } from "../api";
+import { addDays, addMonths, isDayOff, monthGrid, withoutDay } from "../days";
 import { safeCustomElement, showToast } from "../ha";
 import type { Localize } from "../localize";
 import { sharedStyles } from "../styles";
@@ -15,8 +16,9 @@ export class DaysOffCard extends LitElement {
   @property({ attribute: false }) localize!: Localize;
   @property({ attribute: false }) daysOff: DaysOff[] = [];
 
-  @state() private _start = "";
-  @state() private _end = "";
+  /** Month on screen, "YYYY-MM"; empty for the current one. */
+  @state() private _month = "";
+  @state() private _busy = false;
 
   /** Today in Home Assistant's time zone, "YYYY-MM-DD". */
   private get _today(): string {
@@ -24,82 +26,87 @@ export class DaysOffCard extends LitElement {
   }
 
   private async _call(action: () => Promise<unknown>) {
+    // One change at a time: cutting a range takes more than one call.
+    if (this._busy) return;
+    this._busy = true;
     try {
       await action();
     } catch (err: any) {
       showToast(this, this.localize("error.save", { error: err?.message ?? String(err) }));
+    } finally {
+      this._busy = false;
     }
   }
 
-  private async _add() {
-    const start = this._start;
-    const end = this._end || start;
-    await this._call(async () => {
-      await addDaysOff(this.hass, start, end);
-      this._start = this._end = "";
+  private _toggle(day: string) {
+    return this._call(async () => {
+      if (!isDayOff(this.daysOff, day)) {
+        await addDaysOff(this.hass, day, day);
+        return;
+      }
+      const { remove, add } = withoutDay(this.daysOff, day, this._today);
+      // Add the remaining parts first, so a failure never loses them.
+      for (const part of add) await addDaysOff(this.hass, part.start, part.end);
+      for (const range of remove) await removeDaysOff(this.hass, range.start, range.end);
     });
   }
 
-  private _format(day: string): string {
-    const [y, m, d] = day.split("-").map(Number);
+  private _format(day: string, options: Intl.DateTimeFormatOptions): string {
     return new Intl.DateTimeFormat(this.hass.locale.language, {
-      weekday: "short",
-      day: "numeric",
-      month: "short",
-    }).format(new Date(y, m - 1, d));
+      ...options,
+      timeZone: "UTC",
+    }).format(new Date(`${day}T00:00:00Z`));
+  }
+
+  private _renderCalendar(today: string) {
+    const month = this._month || today.slice(0, 7);
+    // 5 January 2026 is a Monday.
+    const weekdays = Array.from({ length: 7 }, (_, i) =>
+      this._format(addDays("2026-01-05", i), { weekday: "narrow" }),
+    );
+    const arrow = (step: number, path: string, label: string) =>
+      html`<button
+        class="icon"
+        aria-label=${label}
+        title=${label}
+        ?disabled=${step < 0 && month <= today.slice(0, 7)}
+        @click=${() => (this._month = addMonths(month, step))}
+      >
+        <ha-svg-icon .path=${path}></ha-svg-icon>
+      </button>`;
+    return html`<div class="month">
+        ${arrow(-1, mdiChevronLeft, this.localize("days_off.previous"))}
+        <span>${this._format(`${month}-01`, { month: "long", year: "numeric" })}</span>
+        ${arrow(1, mdiChevronRight, this.localize("days_off.next"))}
+      </div>
+      <div class="grid">
+        ${weekdays.map((name) => html`<span class="secondary small">${name}</span>`)}
+        ${monthGrid(month).map((day) => {
+          if (!day) return html`<span></span>`;
+          const off = isDayOff(this.daysOff, day);
+          return html`<button
+            class="day ${off ? "off" : ""} ${day === today ? "today" : ""}"
+            aria-label=${this._format(day, { weekday: "long", day: "numeric", month: "long" })}
+            aria-pressed=${off ? "true" : "false"}
+            ?disabled=${day < today}
+            @click=${() => this._toggle(day)}
+          >
+            ${Number(day.slice(8))}
+          </button>`;
+        })}
+      </div>`;
   }
 
   protected render() {
     const today = this._today;
-    const upcoming = this.daysOff.filter((range) => range.end >= today);
-    const todayOnly = upcoming.find((range) => range.start === today && range.end === today);
-    const todayInRange = upcoming.some((range) => range.start <= today);
+    const todayOff = isDayOff(this.daysOff, today);
     return html`<ha-card>
       <h2><ha-svg-icon .path=${mdiCalendarRemove}></ha-svg-icon>${this.localize("days_off.title")}</h2>
       <span class="secondary small">${this.localize("days_off.hint")}</span>
-      ${todayOnly
-        ? html`<button @click=${() => this._call(() => removeDaysOff(this.hass, today, today))}>
-            ${this.localize("days_off.undo_today")}
-          </button>`
-        : todayInRange
-          ? nothing
-          : html`<button @click=${() => this._call(() => addDaysOff(this.hass, today, today))}>
-              ${this.localize("days_off.today")}
-            </button>`}
-      <div class="form">
-        <label class="small"
-          >${this.localize("days_off.from")}
-          <input
-            type="date"
-            min=${today}
-            .value=${this._start}
-            @change=${(e: Event) => (this._start = (e.target as HTMLInputElement).value)}
-        /></label>
-        <label class="small"
-          >${this.localize("days_off.to")}
-          <input
-            type="date"
-            min=${this._start || today}
-            .value=${this._end}
-            @change=${(e: Event) => (this._end = (e.target as HTMLInputElement).value)}
-        /></label>
-        <button ?disabled=${!this._start} @click=${this._add}>${this.localize("common.add")}</button>
-      </div>
-      ${upcoming.map(
-        (range) => html`<div class="row">
-          <span
-            >${this._format(range.start)}${range.end === range.start ? "" : ` – ${this._format(range.end)}`}</span
-          >
-          <button
-            class="icon"
-            aria-label=${this.localize("common.delete")}
-            title=${this.localize("common.delete")}
-            @click=${() => this._call(() => removeDaysOff(this.hass, range.start, range.end))}
-          >
-            <ha-svg-icon .path=${mdiDelete}></ha-svg-icon>
-          </button>
-        </div>`,
-      )}
+      <button @click=${() => this._toggle(today)}>
+        ${this.localize(todayOff ? "days_off.undo_today" : "days_off.today")}
+      </button>
+      ${this._renderCalendar(today)}
     </ha-card>`;
   }
 
@@ -122,25 +129,6 @@ export class DaysOffCard extends LitElement {
         gap: 8px;
         margin: 0;
       }
-      .form {
-        align-items: flex-end;
-        display: flex;
-        flex-wrap: wrap;
-        gap: 8px;
-      }
-      label {
-        display: flex;
-        flex-direction: column;
-        gap: 4px;
-      }
-      input {
-        background: var(--card-background-color);
-        border: 1px solid var(--divider-color);
-        border-radius: 8px;
-        color: var(--primary-text-color);
-        font: inherit;
-        padding: 6px 8px;
-      }
       button {
         background: none;
         border: 1px solid var(--divider-color);
@@ -153,16 +141,35 @@ export class DaysOffCard extends LitElement {
       }
       button[disabled] {
         cursor: default;
-        opacity: 0.5;
+        opacity: 0.35;
       }
-      .row {
+      .month {
         align-items: center;
         display: flex;
         justify-content: space-between;
+        text-transform: capitalize;
+      }
+      .grid {
+        display: grid;
+        gap: 2px;
+        grid-template-columns: repeat(7, minmax(0, 1fr));
+        text-align: center;
       }
       button.icon {
         border: none;
         padding: 0 6px;
+      }
+      button.day {
+        border-color: transparent;
+        border-radius: 8px;
+        padding: 0;
+      }
+      button.day.today {
+        border-color: var(--primary-color);
+      }
+      button.day.off {
+        background: var(--primary-color);
+        color: var(--text-primary-color);
       }
       ha-svg-icon {
         --mdc-icon-size: 20px;

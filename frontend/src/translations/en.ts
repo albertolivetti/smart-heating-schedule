@@ -70,6 +70,7 @@ export const en = {
     manual_hint: "If you change the temperature by hand, it holds until the next block.",
   },
   programs: {
+    active: "Running today",
     title: "Programs · {season}",
     legend: "Temperature colours",
     hint: "Tap a day to move it here. Tap a block to change its temperature and times.",
@@ -110,11 +111,11 @@ export const en = {
   },
   days_off: {
     title: "Days off",
-    hint: "These days follow Sunday's program.",
+    hint: "Tap a day to use Sunday's program.",
     today: "I am home today",
     undo_today: "Undo: I work today",
-    from: "From",
-    to: "To (optional)",
+    previous: "Previous month",
+    next: "Next month",
   },
   status: {
     until: "{temperature} until {time}",

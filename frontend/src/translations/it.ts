@@ -71,6 +71,7 @@ export const it: Strings = {
     manual_hint: "Se cambi la temperatura a mano, vale fino al prossimo cambio di fascia.",
   },
   programs: {
+    active: "In uso oggi",
     title: "Programmi · {season}",
     legend: "Colori delle temperature",
     hint: "Tocca un giorno per spostarlo qui. Tocca una fascia per cambiarne temperatura e orari.",
@@ -111,11 +112,11 @@ export const it: Strings = {
   },
   days_off: {
     title: "Giorni liberi",
-    hint: "In questi giorni si usa il programma della domenica.",
+    hint: "Tocca un giorno per usare il programma della domenica.",
     today: "Oggi sono a casa",
     undo_today: "Annulla: oggi lavoro",
-    from: "Dal",
-    to: "Al (facoltativo)",
+    previous: "Mese precedente",
+    next: "Mese successivo",
   },
   status: {
     until: "{temperature} fino alle {time}",
