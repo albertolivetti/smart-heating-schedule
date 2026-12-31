@@ -304,6 +304,7 @@ export class MainView extends LitElement {
                   .localize=${this.localize}
                   .daysOff=${this.state.days_off}
                   .vacations=${this.state.vacations}
+                  .holidays=${this.state.holidays}
                 ></shs-days-off>
               </div>
               <section class="programs">${this._renderPrograms(room)}</section>

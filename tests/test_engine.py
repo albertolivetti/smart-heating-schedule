@@ -1000,6 +1000,7 @@ async def test_holiday_follows_the_sunday_program(
 
     assert set_temperature[-1].data["temperature"] == 21
     assert engine.as_dict()["holiday"]
+    assert engine.as_dict()["holidays"] == ["2026-10-26"]
 
 
 async def test_vacation_in_the_calendar_follows_the_sunday_program(

@@ -114,6 +114,8 @@ export const en = {
     hint: "Tap a day to use Sunday's program.",
     vacation: "Vacation from the calendar",
     vacation_hint: "In green, the vacations from your calendar.",
+    holiday: "Holiday",
+    holiday_hint: "In red, the holidays.",
     previous: "Previous month",
     next: "Next month",
   },

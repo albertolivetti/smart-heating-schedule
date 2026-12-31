@@ -78,7 +78,7 @@ RETRY_DELAY = 300
 # How many days around today are asked whether they are holidays; the
 # resolver looks this far too.
 HOLIDAY_DAYS = 8
-# How far ahead vacations are read, so the panel can show them.
+# How far ahead holidays and vacations are read, so the panel can show them.
 VACATION_DAYS = 90
 
 
@@ -331,13 +331,13 @@ class ScheduleEngine:
         return self.entry.options.get(CONF_HOLIDAY_SENSOR)
 
     async def _async_load_holidays(self) -> None:
-        """Ask the workday sensor which weekdays around today are holidays."""
+        """Ask the workday sensor which weekdays from last week on are holidays."""
         if not (sensor := self.holiday_sensor):
             return
         today = dt_util.now().date()
         holidays = set()
         try:
-            for offset in range(-HOLIDAY_DAYS, HOLIDAY_DAYS + 1):
+            for offset in range(-HOLIDAY_DAYS, VACATION_DAYS + 1):
                 day = today + timedelta(days=offset)
                 if day.weekday() >= 5:
                     continue
@@ -984,6 +984,7 @@ class ScheduleEngine:
             "away_until": self.store.away_until,
             "holiday": dt_util.now().date() in self.holidays,
             "days_off": self.store.days_off,
+            "holidays": sorted(day.isoformat() for day in self.holidays),
             "vacations": sorted(day.isoformat() for day in self.vacations),
             "away_temperature": self.away_temperature,
             "boost_temperature": self.boost_temperature,

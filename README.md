@@ -30,7 +30,7 @@ Nei **giorni liberi** scelti toccandoli sul calendario del pannello si usa il pr
 
 Nei **festivi** dal lunedì al venerdì si usa il programma della domenica, se nelle opzioni indichi un sensore *Giorno lavorativo* (Workday).
 
-Le **ferie** si leggono da un calendario scelto nelle opzioni: gli eventi di un giorno intero con la parola *ferie* nel titolo (modificabile) seguono il programma della domenica e nel pannello sono in verde.
+Le **ferie** si leggono da un calendario scelto nelle opzioni: gli eventi di un giorno intero con la parola *ferie* nel titolo (modificabile) seguono il programma della domenica e nel pannello sono in verde. I festivi sono in rosso.
 
 ## Come comanda il termostato
 

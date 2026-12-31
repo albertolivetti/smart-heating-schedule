@@ -115,6 +115,8 @@ export const it: Strings = {
     hint: "Tocca un giorno per usare il programma della domenica.",
     vacation: "Ferie dal calendario",
     vacation_hint: "In verde le ferie del tuo calendario.",
+    holiday: "Festivo",
+    holiday_hint: "In rosso i festivi.",
     previous: "Mese precedente",
     next: "Mese successivo",
   },

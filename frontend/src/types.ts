@@ -71,6 +71,8 @@ export interface PanelState {
   holiday: boolean;
   /** Days of the vacations read from the calendar, "YYYY-MM-DD". */
   vacations: string[];
+  /** Weekday holidays of the coming months, "YYYY-MM-DD". */
+  holidays: string[];
   days_off: DaysOff[];
   /** Used when heating is switched on for a few hours. */
   boost_temperature: number;

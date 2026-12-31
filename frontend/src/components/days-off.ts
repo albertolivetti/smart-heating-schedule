@@ -17,6 +17,7 @@ export class DaysOffCard extends LitElement {
   @property({ attribute: false }) daysOff: DaysOff[] = [];
   /** Days off that come from the calendar and cannot be changed here. */
   @property({ attribute: false }) vacations: string[] = [];
+  @property({ attribute: false }) holidays: string[] = [];
 
   /** Month on screen, "YYYY-MM"; empty for the current one. */
   @state() private _month = "";
@@ -86,13 +87,19 @@ export class DaysOffCard extends LitElement {
         ${monthGrid(month).map((day) => {
           if (!day) return html`<span></span>`;
           const vacation = this.vacations.includes(day);
-          const off = vacation || isDayOff(this.daysOff, day);
+          const holiday = this.holidays.includes(day);
+          const fixed = vacation || holiday;
+          const off = fixed || isDayOff(this.daysOff, day);
           return html`<button
-            class="day ${off ? "off" : ""} ${vacation ? "vacation" : ""} ${day === today ? "today" : ""}"
-            title=${vacation ? this.localize("days_off.vacation") : ""}
+            class="day ${off ? "off" : ""} ${vacation ? "vacation" : ""} ${holiday ? "holiday" : ""} ${day === today ? "today" : ""}"
+            title=${holiday
+              ? this.localize("days_off.holiday")
+              : vacation
+                ? this.localize("days_off.vacation")
+                : ""}
             aria-label=${this._format(day, { weekday: "long", day: "numeric", month: "long" })}
             aria-pressed=${off ? "true" : "false"}
-            ?disabled=${vacation || day < today}
+            ?disabled=${fixed || day < today}
             @click=${() => this._toggle(day)}
           >
             ${Number(day.slice(8))}
@@ -109,6 +116,9 @@ export class DaysOffCard extends LitElement {
       ${this._renderCalendar(today)}
       ${this.vacations.length
         ? html`<span class="secondary small">${this.localize("days_off.vacation_hint")}</span>`
+        : nothing}
+      ${this.holidays.length
+        ? html`<span class="secondary small">${this.localize("days_off.holiday_hint")}</span>`
         : nothing}
     </ha-card>`;
   }
@@ -178,8 +188,9 @@ export class DaysOffCard extends LitElement {
         background: var(--success-color, #43a047);
         opacity: 1;
       }
-      button.day.vacation[disabled] {
-        cursor: default;
+      button.day.holiday {
+        background: var(--error-color, #db4437);
+        opacity: 1;
       }
       ha-svg-icon {
         --mdc-icon-size: 20px;
